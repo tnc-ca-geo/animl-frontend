@@ -28,7 +28,7 @@ params:
     certificate: arn:aws:acm:us-east-1:830244800171:certificate/f7771033-aaad-4989-a570-726f570a7e5b
   staging:
     domain: animl-staging.camera
-    certificate: arn:aws:acm:us-east-1:830244800171:certificate/63178d9d-ddb1-4412-95eb-4454bc2d9be4
+    certificate: arn:aws:acm:us-east-1:318630425737:certificate/2c737010-9332-42a4-950b-7dcbf4406ad3
   prod:
     domain: animl.camera
     certificate: arn:aws:acm:us-east-1:830244800171:certificate/6184d1f6-6df7-40b9-8598-64aa123d72a1
@@ -49,7 +49,6 @@ resources:
           Comment: 'Animl frontend - ${self:provider.stage} site'
           Aliases:
             - ${param:domain}
-            - www.${param:domain}
             - '*.${param:domain}'
           DefaultCacheBehavior:
             AllowedMethods:

@@ -56,7 +56,7 @@ Builds the app for deployment and deploys it to dev/production environment.<br /
 1. Register your domain in AWS Route 53 or your own domain registry
    - if registered in Route 53, then create a Hosted Zone using the same domain name. After the Hosted Zone is created, ensure the `ns` entry matches the name servers in the registered domain.
 
-2. Create a public certificate in AWS Certificate Manager with the same domain name, and any other subdomains you wish.
+2. Create a public certificate in AWS Certificate Manager with the same domain name, and any other subdomains you wish. This record needs to be registered in `us-east-1` in order to be attached to a Cloudfront distribution.
    - in order to validate the certificate, make sure to either create the corresponding DNS entries in the Route 53 Hosted Zone created in step 1 or your own DNS
 
 3. Once the certificate is sucessfully validated and provisioned(this can take up to 24 hours), copy the ARN of the certificate and add it to the serverless.yaml file as the `AcmCertificateArn`.
@@ -65,7 +65,7 @@ Builds the app for deployment and deploys it to dev/production environment.<br /
 
 5. Deploy the animl-frontend code to AWS s3 and create the corresponding AWS Cloudfront Distribution by running `npm run deploy-dev` in the root directory of the frontend repo.
 
-6. Copy the new cloudfront url to Route 53 as a new record for the alias.
+6. In the Hosted Zone, create a new `A` record where the name is the domain name and the value is the newly created Cloudfront distribution's URL.
 
 ## Prod deployment
 

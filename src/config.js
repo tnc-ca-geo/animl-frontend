@@ -3,7 +3,7 @@ import { createBreakpoints } from './app/utils';
 const API_URLS = {
   // development: 'http://localhost:3000/dev/external', // if serving animl-api locally
   development: 'https://ko0yratczi.execute-api.us-west-2.amazonaws.com/dev/external', // if using dev animl-api stack on AWS
-  staging: 'https://ko0yratczi.execute-api.us-west-2.amazonaws.com/dev/external',
+  staging: 'https://fxg9yleei4.execute-api.us-west-2.amazonaws.com/staging/external',
   production: 'https://4634jgo56f.execute-api.us-west-2.amazonaws.com/prod/external/',
 };
 
@@ -18,10 +18,10 @@ const AWS_AUTH_CONFIGS = {
   },
   staging: {
     aws_project_region: 'us-west-2',
-    aws_cognito_identity_pool_id: 'us-west-2:6730746c-113a-42c0-ba21-8508bcc5ebb4',
+    aws_cognito_identity_pool_id: 'us-west-2:714e2f12-18e7-443e-82f2-d1d30d162e1a',
     aws_cognito_region: 'us-west-2',
-    aws_user_pools_id: 'us-west-2_9JixUpkYT',
-    aws_user_pools_web_client_id: '40mcp5odj5aek6r91g6quos3er',
+    aws_user_pools_id: 'us-west-2_aonMeyDBN',
+    aws_user_pools_web_client_id: '28snhruach0o3ddfnvt0ng35d0',
     aws_appsync_authenticationType: 'AMAZON_COGNITO_USER_POOLS',
   },
   production: {
