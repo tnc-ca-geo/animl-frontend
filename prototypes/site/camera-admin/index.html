@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Animl · Cameras, Deployments & Locations — redesign prototypes</title>
+  <link rel="stylesheet" href="shared/tokens.css" />
+  <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+  <style>
+    body { background: var(--slate2); }
+    main { max-width: 1120px; margin: 0 auto; padding: 40px 24px 80px; line-height: 1.55; }
+    h1 { font-size: 28px; margin: 0 0 6px; letter-spacing: -0.01em; }
+    h2 { font-size: 20px; margin: 48px 0 12px; padding-top: 12px; border-top: 1px solid var(--borderSubtle); }
+    h3 { font-size: 15px; margin: 22px 0 8px; }
+    p, li { color: var(--slate12); font-size: 14px; }
+    .lede { font-size: 15px; color: var(--textMedium); max-width: 820px; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px; margin-top: 18px; }
+    .card { background: white; border: 1px solid var(--borderSubtle); border-radius: 10px; padding: 18px 18px 14px; display: flex; flex-direction: column; gap: 8px; text-decoration: none; color: inherit; box-shadow: var(--shadow-sm); transition: box-shadow .12s, transform .12s; }
+    .card:hover { box-shadow: var(--shadow-md); transform: translateY(-1px); }
+    .card .num { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--textLight); }
+    .card h3 { margin: 0; font-size: 17px; display: flex; align-items: center; gap: 8px; }
+    .card .concept { font-size: 13.5px; color: var(--textMedium); margin: 0; }
+    .card dl { margin: 4px 0 0; font-size: 12.5px; display: grid; grid-template-columns: 74px 1fr; gap: 4px 8px; }
+    .card dt { color: var(--textLight); font-weight: 600; }
+    .card dd { margin: 0; }
+    .card .open { margin-top: auto; padding-top: 8px; font-size: 13px; font-weight: 600; color: var(--blue500); display: flex; align-items: center; gap: 4px; }
+    .matrix { width: 100%; border-collapse: collapse; background: white; border: 1px solid var(--borderSubtle); border-radius: 8px; overflow: hidden; font-size: 13px; }
+    .matrix th, .matrix td { padding: 8px 10px; border-bottom: 1px solid var(--slate4); text-align: center; }
+    .matrix th:first-child, .matrix td:first-child { text-align: left; }
+    .matrix thead th { background: var(--slate3); font-size: 12px; }
+    .dots { letter-spacing: 2px; color: var(--slate12); }
+    .dots .off { color: var(--slate7); }
+    pre { background: #0f1419; color: #e6e8eb; padding: 14px 16px; border-radius: 8px; overflow: auto; font-size: 12.5px; line-height: 1.5; }
+    code { font-family: var(--mono); font-size: 12.5px; background: var(--slate4); padding: 1px 5px; border-radius: 4px; }
+    pre code { background: none; padding: 0; }
+    .rec { background: white; border: 1px solid var(--borderSubtle); border-left: 4px solid var(--blue500); border-radius: 8px; padding: 14px 18px; margin: 14px 0; }
+    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .pro, .con { background: white; border: 1px solid var(--borderSubtle); border-radius: 8px; padding: 10px 16px; }
+    .pro h4, .con h4 { margin: 4px 0; font-size: 13px; }
+    .pro h4 { color: var(--green11); } .con h4 { color: var(--tomato11); }
+    .pro ul, .con ul { padding-left: 18px; margin: 6px 0; }
+    table.map-tbl { border-collapse: collapse; font-size: 13px; background: white; width: 100%; }
+    table.map-tbl td, table.map-tbl th { border: 1px solid var(--borderSubtle); padding: 6px 10px; text-align: left; }
+    table.map-tbl th { background: var(--slate3); }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .controls span { background: white; border: 1px solid var(--borderSubtle); border-radius: var(--pill); padding: 3px 10px; font-size: 12.5px; }
+    @media (max-width: 800px) { .two { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Cameras, Deployments &amp; Locations — redesign prototypes</h1>
+  <p class="lede">Five interactive concepts for replacing the <em>Manage Cameras and Deployments</em> modal (<code>CameraAdminModal.jsx</code>), introducing <strong>Locations</strong>, manual <strong>camera creation</strong>, and a cleaner wireless-camera workflow. Every concept is fully clickable against the same in-memory mock of the Independence Lake project, so you can compare structure, not data.</p>
+  <div class="controls">
+    <span>🎛 The dark bar at the top of each prototype lets you:</span>
+    <span>switch <strong>role</strong> (Manager / read-only Member)</span>
+    <span>load a <strong>120+ camera</strong> project</span>
+    <span>simulate the <strong>Default Project</strong> (wireless release/delete restrictions)</span>
+    <span><strong>reset</strong> data</span>
+    <span>open <strong>Design notes</strong></span>
+  </div>
+
+  <h2>The designs</h2>
+  <div class="cards">
+    <a class="card" href="design-1-explorer.html">
+      <span class="num">Design 1</span>
+      <h3><i data-lucide="list-tree"></i>Unified Explorer</h3>
+      <p class="concept">Today's camera → deployment tree, modernised, with a <strong>Group by</strong> switch: <em>Camera</em>, <em>Location</em>, or a flat sortable list of all deployments. Forms open in a side drawer.</p>
+      <dl><dt>Best for</dt><dd>Lowest-risk evolution; familiar to current users.</dd><dt>Tradeoff</dt><dd>One dense table carries everything; less room for rich location context (maps, history).</dd></dl>
+      <span class="open">Open prototype <i data-lucide="arrow-right"></i></span>
+    </a>
+    <a class="card" href="design-2-records.html">
+      <span class="num">Design 2</span>
+      <h3><i data-lucide="table-2"></i>Records</h3>
+      <p class="concept">Separate <strong>tabs</strong> for Cameras / Deployments / Locations, each a sortable, filterable table with <strong>multi-select bulk actions</strong> (assign location, release, merge locations) plus a guided <strong>"Set up a camera" wizard</strong>.</p>
+      <dl><dt>Best for</dt><dd>Admin-heavy projects doing bulk cleanup &amp; migration.</dd><dt>Tradeoff</dt><dd>Relationships are spread across tabs; more "database-y".</dd></dl>
+      <span class="open">Open prototype <i data-lucide="arrow-right"></i></span>
+    </a>
+    <a class="card" href="design-3-inspector.html">
+      <span class="num">Design 3</span>
+      <h3><i data-lucide="panel-left"></i>Inspector</h3>
+      <p class="concept"><strong>Master / detail</strong> split view. A compact list on the left; a rich detail page on the right with a deployment-history timeline, mini-map, and <strong>inline editing</strong>, with no stacked modals.</p>
+      <dl><dt>Best for</dt><dd>Understanding one camera or site deeply; cross-navigation.</dd><dt>Tradeoff</dt><dd>Less "at a glance" overview of everything at once.</dd></dl>
+      <span class="open">Open prototype <i data-lucide="arrow-right"></i></span>
+    </a>
+    <a class="card" href="design-4-field-map.html">
+      <span class="num">Design 4</span>
+      <h3><i data-lucide="map"></i>Field Map</h3>
+      <p class="concept"><strong>Map-first</strong> workspace. Click the map to place Locations, drag unassigned deployments onto sites, see a camera's movement path, and filter by field season.</p>
+      <dl><dt>Best for</dt><dd>Spatially-minded users; setting up &amp; auditing Locations.</dd><dt>Tradeoff</dt><dd>Heavier UI; map-centric for tasks that aren't spatial (e.g. serial #s).</dd></dl>
+      <span class="open">Open prototype <i data-lucide="arrow-right"></i></span>
+    </a>
+    <a class="card" href="design-5-timeline.html">
+      <span class="num">Design 5</span>
+      <h3><i data-lucide="gantt-chart"></i>Timeline</h3>
+      <p class="concept"><strong>Gantt-style</strong> schedule: rows are cameras (or locations), bars are deployments coloured by location. Click empty space to start a deployment on that date; drag a bar's edge to change its start.</p>
+      <dl><dt>Best for</dt><dd>Multi-year sampling; seeing rotations, gaps &amp; overlaps.</dd><dt>Tradeoff</dt><dd>Novel interaction; precise edits still need a form.</dd></dl>
+      <span class="open">Open prototype <i data-lucide="arrow-right"></i></span>
+    </a>
+  </div>
+
+  <h3>How they compare</h3>
+  <table class="matrix">
+    <thead><tr><th>Criteria</th><th>1 · Explorer</th><th>2 · Records</th><th>3 · Inspector</th><th>4 · Field Map</th><th>5 · Timeline</th></tr></thead>
+    <tbody>
+      <tr><td>Familiar to current users</td><td class="dots">●●●</td><td class="dots">●●<span class="off">●</span></td><td class="dots">●●<span class="off">●</span></td><td class="dots">●<span class="off">●●</span></td><td class="dots">●<span class="off">●●</span></td></tr>
+      <tr><td>At-a-glance overview (100+ cameras)</td><td class="dots">●●<span class="off">●</span></td><td class="dots">●●●</td><td class="dots">●<span class="off">●●</span></td><td class="dots">●●<span class="off">●</span></td><td class="dots">●●●</td></tr>
+      <tr><td>Location management &amp; assignment</td><td class="dots">●●<span class="off">●</span></td><td class="dots">●●●</td><td class="dots">●●<span class="off">●</span></td><td class="dots">●●●</td><td class="dots">●●<span class="off">●</span></td></tr>
+      <tr><td>Multi-year history visibility</td><td class="dots">●<span class="off">●●</span></td><td class="dots">●<span class="off">●●</span></td><td class="dots">●●<span class="off">●</span></td><td class="dots">●●<span class="off">●</span></td><td class="dots">●●●</td></tr>
+      <tr><td>Bulk operations</td><td class="dots">●<span class="off">●●</span></td><td class="dots">●●●</td><td class="dots"><span class="off">●●●</span></td><td class="dots">●●<span class="off">●</span></td><td class="dots"><span class="off">●●●</span></td></tr>
+      <tr><td>Implementation effort (more dots = cheaper)</td><td class="dots">●●●</td><td class="dots">●●<span class="off">●</span></td><td class="dots">●●<span class="off">●</span></td><td class="dots">●<span class="off">●●</span></td><td class="dots">●<span class="off">●●</span></td></tr>
+    </tbody>
+  </table>
+  <p class="small muted">These designs aren't mutually exclusive. A likely path: ship <strong>Design 1 or 3</strong> as the main surface, then add a <strong>map view</strong> (from 4) and a <strong>timeline view</strong> (from 5) as alternate view modes of the same data later on.</p>
+
+  <h3>Shared form improvements (used by every design)</h3>
+  <ul>
+    <li><strong>Deployment form</strong>: choose an <em>existing</em> Location (with map preview), create a <em>new</em> one inline, or none. The name is auto-suggested as "Location + year". The timezone is detected from the Location. A <strong>live preview</strong> shows which images will move into the deployment ("Images taken 5/1/2026 → present… currently in <em>X (default)</em>"). Placing a new Location within 300 m of an existing one triggers a "use that one instead?" prompt.</li>
+    <li><strong>Precise-coordinates override</strong>: an opt-in checkbox on a deployment, with its own map and a distance-from-Location readout. Above 200 m it warns that this probably should be a new Location instead.</li>
+    <li><strong>Location form</strong>: map picker (other sites shown for reference), site code, elevation, coordinate uncertainty, timezone, and notes, plus an <strong>Assign deployments</strong> picker that ranks unassigned and nearby deployments first using their legacy coordinates.</li>
+    <li><strong>Camera form</strong> (new): serial #, nickname, make, model, notes, with an option to go straight into adding a first deployment.</li>
+    <li><strong>Wireless registration</strong>: make chips plus a <strong>live status check</strong> on the ID as you type: available / already active here / previously released (button becomes <em>Re-register</em>) / registered to another project / exists from uploads.</li>
+    <li><strong>Serial # edit</strong> keeps today's merge-detection warning. <strong>Delete camera</strong> shows image and deployment counts and requires typing the serial. Other destructive actions show an <strong>Undo</strong> toast.</li>
+  </ul>
+
+  <h2 id="data-model">Data model recommendation</h2>
+  <div class="rec">
+    <strong>TL;DR:</strong> Make Location a first-class record stored on the Project, and put the reference on the <em>Deployment</em> (<code>Deployment.locationId</code>) instead of keeping <code>Location.deployments[]</code>. Expose <code>Location.deployments</code> as a <em>derived</em> GraphQL field. Keep <code>Deployment.location</code>, but reframe it as an <strong>optional precise-coordinates override</strong>. Effective coordinates = <code>deployment.location ?? location.geometry</code>.
+  </div>
+
+  <h3>1. Where the reference lives: <code>Deployment.locationId</code> vs <code>Location.deployments[]</code></h3>
+  <div class="two">
+    <div class="pro"><h4>Why reference from the Deployment</h4><ul>
+      <li><strong>Many-to-one is guaranteed by the structure.</strong> A deployment can't end up in two Locations' arrays, so there's no cross-document invariant to police.</li>
+      <li><strong>One write path.</strong> Deployments already live in <code>Project.cameraConfigs[].deployments[]</code>, and every existing operation edits them there: create, update, delete, serial-number merge, and <code>reMapImagesToDeps</code>. With <code>Location.deployments[]</code>, every one of those would also need to update a second array, and any missed update leaves dangling IDs.</li>
+      <li><strong>Images are untouched.</strong> Images only store <code>deploymentId</code>, so assigning a deployment to a Location is a cheap, synchronous Project update. It never needs the async re-map task.</li>
+      <li><strong>Lines up with Camtrap DP</strong>, where <code>deployments.csv</code> carries <code>locationID</code> / <code>locationName</code>.</li>
+    </ul></div>
+    <div class="con"><h4>Costs / mitigations</h4><ul>
+      <li>"Deployments at this Location" must be derived. That's a scan of <code>cameraConfigs</code> (hundreds of items at most), or a GraphQL resolver on <code>Location.deployments</code>, so the API shape you sketched is still available to clients.</li>
+      <li>Deleting a Location must null out references. Since everything is in the same Project document, a single atomic <code>findOneAndUpdate</code> handles it.</li>
+    </ul></div>
+  </div>
+
+  <h3>2. Keep <code>Deployment.location</code>? Yes, as an optional override</h3>
+  <p>You were leaning yes, and I agree, with guardrails. Real deployments drift: a tree falls, so the camera moves 15 m. Creating a new Location for every small move fragments multi-year site history. Dropping the coordinates entirely loses precision you already have. Camtrap DP also puts <code>latitude</code>/<code>longitude</code> on the <em>deployment</em>, with <code>locationID</code> as the grouping, so an override fits the standard well.</p>
+  <ul>
+    <li><strong>Inherit by default.</strong> New deployments get coordinates from their Location, and the override is an explicit opt-in. The UI should show it clearly (⌖ icon, distance from the Location).</li>
+    <li><strong>Guard against drift.</strong> Warn when an override is more than ~200 m from its Location, and suggest creating a new Location instead. Automatically drop overrides that match the Location's coordinates.</li>
+    <li><strong>Always resolve on read.</strong> Have exports and the API compute effective coordinates in one place, e.g. a resolver or virtual <code>Deployment.effectiveLocation</code>, so consumers never need to know which field to check.</li>
+    <li>Deployments with <em>no</em> Location can keep standalone coordinates. That's today's data, and it's what powers the "nearby" suggestions during migration.</li>
+  </ul>
+
+  <h3>3. Proposed schema</h3>
+<pre><code>// shared/index.ts — consider renaming the existing point wrapper to avoid a name clash:
+//   LocationSchema  ->  GeoPointSchema   (GraphQL: type Location -> type GeoPoint)
+// It's used by Image.location, Project.location and Deployment.location today.
+
+const ProjectLocationSchema = new Schema({
+  _id:          { type: Schema.Types.ObjectId, required: true, auto: true },
+  name:         { type: String, required: true },          // unique per project (case-insensitive)
+  code:         { type: String },                          // user's site ID, e.g. "NRM-01" (Camtrap DP locationID-friendly)
+  geometry:     { type: PointSchema, required: true },     // [lng, lat]
+  elevation:    { type: Number },                          // meters
+  coordinateUncertainty: { type: Number },                 // meters (Camtrap DP)
+  timezone:     { type: String },                          // derived via tz-lookup; default for new deployments
+  notes:        { type: String },
+  created:      { type: Date, default: Date.now },
+  updated:      { type: Date },
+});
+
+const DeploymentSchema = new Schema({
+  _id:         { type: Schema.Types.ObjectId, required: true },
+  name:        { type: String, required: true },
+  description: { type: String },
+  locationId:  { type: Schema.Types.ObjectId },            // NEW → Project.locations._id (0..1)
+  location:    { type: GeoPointSchema },                   // now: optional precise override
+  timezone:    { type: String, required: true },
+  startDate:   { type: Date },
+  editable:    { type: Boolean },
+});
+
+const CameraConfigSchema = new Schema({
+  _id:         { type: String, required: true },           // serial number
+  name:        { type: String },                           // NEW nickname
+  make:        { type: String },                           // NEW (for manually-created cameras)
+  model:       { type: String },                           // NEW
+  notes:       { type: String },                           // NEW
+  createdVia:  { type: String, enum: ['upload', 'manual', 'wireless'] }, // NEW (optional, nice for UI)
+  deployments: { type: [DeploymentSchema] },
+});
+
+ProjectSchema.add({ locations: { type: [ProjectLocationSchema], default: [] } });
+FiltersSchema.add({ locations: { type: [String], default: undefined } }); // expanded to deploymentIds at query time</code></pre>
+  <p class="small muted">Why embed in Project rather than a new collection? Counts are small (dozens to low hundreds), the data is always loaded with the project like <code>labels</code>, <code>tags</code>, and <code>cameraConfigs</code>, and deployment↔location updates stay atomic in one document. If you later want Locations shared <em>across</em> projects, promoting them to a collection is straightforward.</p>
+
+  <h3>4. API surface</h3>
+  <ul>
+    <li><code>createLocation</code>, <code>updateLocation</code>, <code>deleteLocation</code> (nulls refs), <code>assignDeploymentsToLocation(locationId, deploymentIds[])</code>, <code>mergeLocations(sourceIds[], targetId)</code>. All are synchronous Project updates with no image re-mapping.</li>
+    <li><code>createDeployment</code> / <code>updateDeployment</code> accept <code>locationId</code> (and an optional <code>location</code> override). Changing only those fields should <em>skip</em> the async <code>reMapImagesToDeps</code> task. Only <code>startDate</code> and <code>timezone</code> changes need it.</li>
+    <li><code>createCamera({ cameraId, name, make, model, notes })</code> can wrap the existing <code>Project.createCameraConfig</code>, which already creates the default deployment atomically. Add <code>updateCamera</code> for nickname, make, model, and notes.</li>
+    <li>Image queries: <code>filters.locations</code> resolves to <code>deploymentId $in [...]</code>, reusing the existing deployment filter in <code>models/utils.ts</code>. Saved Views that filter by Location automatically pick up future deployments at that site.</li>
+    <li>CSV / Camtrap DP export: add <code>locationId</code>, <code>locationName</code>, <code>locationCode</code>, and the resolved <code>deploymentLat/Long</code> (today it reads <code>deployment.location</code> directly in <code>task/annotations.ts</code>).</li>
+  </ul>
+
+  <h3>5. Migration</h3>
+  <ol>
+    <li>Add the new fields; nothing breaks, since <code>locationId</code> is optional.</li>
+    <li>For each project, <strong>cluster</strong> deployments that have coordinates (e.g. within 25 m, or matching names) into proposed Locations. Create them, set <code>locationId</code>, and clear overrides that equal the Location point.</li>
+    <li>Leave ambiguous ones unassigned. Every prototype shows "Needs location" with nearby suggestions, so users can finish the job themselves. A dry-run report per project is a good idea before you write anything.</li>
+    <li>Default deployments: allow assigning a Location (many legacy cameras, like <code>SouthRidge</code>, only have a default deployment and are effectively named after a site), but keep name and dates locked.</li>
+  </ol>
+
+  <h3>6. Camtrap DP mapping (nice-to-have alignment)</h3>
+  <table class="map-tbl">
+    <tr><th>Camtrap DP <code>deployments</code></th><th>Animl source</th></tr>
+    <tr><td>deploymentID</td><td>Deployment._id</td></tr>
+    <tr><td>locationID / locationName</td><td>Location.code ?? Location._id / Location.name</td></tr>
+    <tr><td>latitude / longitude</td><td>effective coords (override ?? Location)</td></tr>
+    <tr><td>coordinateUncertainty</td><td>Location.coordinateUncertainty (or override-specific later)</td></tr>
+    <tr><td>deploymentStart / deploymentEnd</td><td>startDate / next deployment's startDate (or last image)</td></tr>
+    <tr><td>cameraID / cameraModel</td><td>CameraConfig._id / make + model</td></tr>
+    <tr><td>deploymentComments</td><td>Deployment.description</td></tr>
+  </table>
+  <p class="small muted">Possible future Deployment fields if you go further toward Camtrap DP: <code>cameraHeight</code>, <code>cameraHeading</code>, <code>cameraTilt</code>, <code>baitUse</code>, <code>featureType</code>, <code>habitat</code>, and <code>setupBy</code>.</p>
+
+  <h3>7. Open questions worth deciding early</h3>
+  <ul>
+    <li>Should deployments be allowed to <em>overlap in time</em> at the same Location (two cameras at one site)? The data model allows it. Design 5 renders it as stacked lanes.</li>
+    <li>Should Location names be unique per project, or should <code>code</code> be the unique key? The prototypes enforce unique names.</li>
+    <li>Do you want an explicit <code>endDate</code> on deployments (camera pulled, not redeployed), or keep end = next start? Several prototypes show "→ present" for cameras that were really retired.</li>
+    <li>Should the image filter panel get a Location filter in the same release? It's low effort once <code>filters.locations</code> exists.</li>
+  </ul>
+</main>
+<script>lucide.createIcons();</script>
+</body>
+</html>

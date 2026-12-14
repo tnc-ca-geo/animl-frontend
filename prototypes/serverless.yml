@@ -1,0 +1,142 @@
+# Static hosting for design prototypes: private S3 bucket + CloudFront + Basic Auth.
+# Deploy with ./deploy.sh (it computes the auth hash from SSM and passes it as a param).
+service: animl-prototypes
+frameworkVersion: '3'
+
+provider:
+  name: aws
+  stage: ${opt:stage, 'dev'}
+  region: us-west-2
+  profile: ${env:AWS_PROFILE_NAME, 'animl'}
+
+custom:
+  bucketName: animl-prototypes-${sls:stage}-${aws:accountId}
+
+resources:
+  Resources:
+    PrototypesBucket:
+      Type: AWS::S3::Bucket
+      Properties:
+        BucketName: ${self:custom.bucketName}
+        PublicAccessBlockConfiguration:
+          BlockPublicAcls: true
+          BlockPublicPolicy: true
+          IgnorePublicAcls: true
+          RestrictPublicBuckets: true
+        OwnershipControls:
+          Rules:
+            - ObjectOwnership: BucketOwnerEnforced
+        BucketEncryption:
+          ServerSideEncryptionConfiguration:
+            - ServerSideEncryptionByDefault:
+                SSEAlgorithm: AES256
+
+    PrototypesOriginAccessControl:
+      Type: AWS::CloudFront::OriginAccessControl
+      Properties:
+        OriginAccessControlConfig:
+          Name: animl-prototypes-${sls:stage}-oac
+          OriginAccessControlOriginType: s3
+          SigningBehavior: always
+          SigningProtocol: sigv4
+
+    # Runs on every viewer request (before the cache), so cached content is protected too.
+    # Only a SHA-256 hash of the expected Authorization header is embedded here, never the password.
+    PrototypesAuthFunction:
+      Type: AWS::CloudFront::Function
+      Properties:
+        Name: animl-prototypes-${sls:stage}-basic-auth
+        AutoPublish: true
+        FunctionConfig:
+          Comment: Basic auth + index.html rewrites for animl prototypes
+          Runtime: cloudfront-js-2.0
+        FunctionCode: |
+          const crypto = require('crypto');
+          const EXPECTED_HASH = '${param:authHash}';
+
+          function unauthorized() {
+            return {
+              statusCode: 401,
+              statusDescription: 'Unauthorized',
+              headers: { 'www-authenticate': { value: 'Basic realm="Animl prototypes", charset="UTF-8"' } },
+            };
+          }
+
+          async function handler(event) {
+            const req = event.request;
+            const auth = req.headers.authorization;
+            if (!auth || crypto.createHash('sha256').update(auth.value).digest('hex') !== EXPECTED_HASH) {
+              return unauthorized();
+            }
+            // Serve index.html for "directory" URLs, e.g. /camera-admin/ or /camera-admin
+            if (req.uri.endsWith('/')) {
+              req.uri += 'index.html';
+            } else if (!req.uri.split('/').pop().includes('.')) {
+              req.uri += '/index.html';
+            }
+            return req;
+          }
+
+    PrototypesDistribution:
+      Type: AWS::CloudFront::Distribution
+      Properties:
+        DistributionConfig:
+          Comment: Animl design prototypes (${sls:stage})
+          Enabled: true
+          HttpVersion: http2
+          PriceClass: PriceClass_100
+          DefaultRootObject: index.html
+          Origins:
+            - Id: prototypes-s3
+              DomainName:
+                Fn::GetAtt: [PrototypesBucket, RegionalDomainName]
+              OriginAccessControlId:
+                Fn::GetAtt: [PrototypesOriginAccessControl, Id]
+              S3OriginConfig:
+                OriginAccessIdentity: ''
+          DefaultCacheBehavior:
+            TargetOriginId: prototypes-s3
+            ViewerProtocolPolicy: redirect-to-https
+            AllowedMethods: [GET, HEAD]
+            Compress: true
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # Managed-CachingOptimized
+            FunctionAssociations:
+              - EventType: viewer-request
+                FunctionARN:
+                  Fn::GetAtt: [PrototypesAuthFunction, FunctionMetadata.FunctionARN]
+
+    PrototypesBucketPolicy:
+      Type: AWS::S3::BucketPolicy
+      Properties:
+        Bucket:
+          Ref: PrototypesBucket
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+            - Sid: AllowCloudFrontReadViaOAC
+              Effect: Allow
+              Principal:
+                Service: cloudfront.amazonaws.com
+              Action: s3:GetObject
+              Resource: arn:aws:s3:::${self:custom.bucketName}/*
+              Condition:
+                StringEquals:
+                  AWS:SourceArn:
+                    Fn::Join:
+                      - ''
+                      - - arn:aws:cloudfront::${aws:accountId}:distribution/
+                        - Ref: PrototypesDistribution
+
+  Outputs:
+    PrototypesBucketName:
+      Value:
+        Ref: PrototypesBucket
+    PrototypesDistributionId:
+      Value:
+        Ref: PrototypesDistribution
+    PrototypesUrl:
+      Value:
+        Fn::Join:
+          - ''
+          - - https://
+            - Fn::GetAtt: [PrototypesDistribution, DomainName]

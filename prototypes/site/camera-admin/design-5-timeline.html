@@ -1,0 +1,809 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Design 5 · Timeline — Animl camera admin prototype</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="shared/tokens.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+  <script src="shared/store.js"></script>
+  <script src="shared/ui.js"></script>
+  <script src="shared/forms.js"></script>
+  <style>
+    .modal-shell { width: min(1280px, 100%); height: calc(100vh - 140px); min-height: 580px; }
+    .toolbar { display: flex; align-items: center; gap: 8px; padding: 10px 20px; border-bottom: 1px solid var(--borderSubtle); flex-wrap: wrap; }
+    .toolbar .search { flex: 1 1 200px; max-width: 280px; }
+    .toolbar .lbl-sm { font-size: 12px; color: var(--textMedium); margin-left: 4px; }
+    .toolbar .chip, .toolbar .seg button { white-space: nowrap; }
+    .active-filters { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding: 8px 20px 0; }
+    .active-filters:empty { display: none; }
+
+    /* ---------- timeline scaffolding ---------- */
+    .tl { flex: 1; overflow: auto; position: relative; background: white; margin-top: 8px; border-top: 1px solid var(--borderSubtle); overscroll-behavior: contain; }
+    .tl-inner { position: relative; }
+    .tl-head { position: sticky; top: 0; z-index: 6; display: flex; height: 46px; background: var(--slate2); border-bottom: 1px solid var(--borderSubtle); }
+    .tl-head .corner { position: sticky; left: 0; z-index: 7; width: 260px; flex-shrink: 0; background: var(--slate2); border-right: 1px solid var(--borderSubtle); display: flex; align-items: flex-end; padding: 0 12px 7px; font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; color: var(--textMedium); gap: 6px; }
+    .ticks { position: relative; flex-shrink: 0; }
+    .ticks .yr, .ticks .sb { position: absolute; display: flex; align-items: center; white-space: nowrap; }
+    .ticks .sb { overflow: hidden; }
+    .ticks .yr { top: 0; height: 24px; border-left: 1px solid var(--slate7); font-size: 12px; font-weight: 600; color: var(--textDark); }
+    .ticks .yr span { position: sticky; left: 268px; padding: 0 8px; }
+    .ticks .sb { top: 24px; height: 22px; border-left: 1px solid var(--slate5); font-size: 10.5px; color: var(--textLight); padding-left: 5px; }
+    .ticks .sb.y { border-left-color: var(--slate7); }
+    .today-pill { position: absolute; top: 3px; transform: translateX(-50%); background: var(--tomato9); color: white; font-size: 10px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; padding: 2px 6px; border-radius: 4px; z-index: 2; pointer-events: none; }
+    .hover-date { position: absolute; top: 26px; transform: translateX(-50%); background: var(--slate12); color: white; font-size: 10.5px; padding: 2px 6px; border-radius: 4px; z-index: 3; pointer-events: none; white-space: nowrap; display: none; }
+
+    .tl-body { position: relative; }
+    .grid { position: absolute; top: 0; bottom: 0; left: 260px; pointer-events: none; z-index: 0; }
+    .grid .gl { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--slate3); }
+    .grid .gl.y { background: var(--slate5); }
+    .grid .future { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(90deg, transparent 0 6px, rgba(241,243,245,.55) 6px 7px); }
+    .today-line { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--tomato9); z-index: 4; pointer-events: none; box-shadow: 0 0 0 2px rgba(229,77,46,.12); }
+    .hover-line { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(0,59,215,.45); z-index: 4; pointer-events: none; display: none; }
+
+    .tl-row { display: flex; position: relative; border-bottom: 1px solid var(--slate4); }
+    .tl-row .lbl { position: sticky; left: 0; z-index: 5; width: 260px; flex-shrink: 0; background: white; border-right: 1px solid var(--borderSubtle); display: flex; align-items: center; gap: 7px; padding: 0 6px 0 12px; font-size: 12.5px; cursor: pointer; min-width: 0; }
+    .tl-row:hover .lbl { background: var(--slate2); }
+    .tl-row:hover .lane { background: rgba(241,243,245,.45); }
+    .tl-row .lbl .serial { font-family: var(--mono); font-weight: 600; font-size: 12px; }
+    .tl-row .lbl .nick { color: var(--textMedium); font-size: 12px; }
+    .tl-row .lbl .cnt { font-size: 11px; color: var(--textLight); margin-left: auto; flex-shrink: 0; }
+    .tl-row .lbl .icon-btn { opacity: 0; flex-shrink: 0; }
+    .tl-row:hover .lbl .icon-btn, .tl-row .lbl .icon-btn:focus { opacity: 1; }
+    .tl-row .lbl .name { min-width: 0; display: flex; align-items: baseline; gap: 6px; overflow: hidden; }
+    .tl-row .lbl .name > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tl-row .lbl .name .serial, .tl-row .lbl .name strong { flex-shrink: 0; max-width: 150px; }
+    .tl-row .lbl .code { font-family: var(--mono); font-size: 11px; color: var(--textLight); }
+    .tl-row.flash .lbl { animation: rowflash 1.6s ease; }
+    @keyframes rowflash { 0%, 50% { background: var(--indigo4); } 100% { background: white; } }
+    .wdot { width: 16px; height: 16px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .wdot.on { background: var(--indigo4); color: var(--indigo11); }
+    .wdot.off { background: var(--slate4); color: var(--slate9); }
+    .wdot svg { width: 10px !important; height: 10px !important; }
+    .wdot.plain { color: var(--slate8); }
+    .wdot.plain svg { width: 13px !important; height: 13px !important; }
+    .rel-tag { font-size: 10px; text-transform: uppercase; letter-spacing: .03em; color: var(--textMedium); background: var(--slate4); border-radius: 3px; padding: 1px 4px; flex-shrink: 0; }
+
+    .lane { position: relative; flex-shrink: 0; z-index: 1; }
+    body:not(.readonly) .lane { cursor: crosshair; }
+    .tl-row.group { background: var(--amber3); border-bottom-color: var(--amber6); }
+    .tl-row.group .lbl { background: var(--amber3); color: var(--amber11); font-weight: 600; cursor: default; }
+    .tl-row.group .lane { cursor: default !important; }
+    .tl-row.sub-none .lbl { padding-left: 30px; }
+    .empty-hint { position: sticky; left: 272px; display: inline-flex; align-items: center; gap: 6px; height: 100%; font-size: 12px; color: var(--textLight); font-style: italic; pointer-events: none; }
+
+    /* ---------- bars ---------- */
+    .bar { position: absolute; height: 24px; border-radius: 5px; background: var(--bg); border: 1px solid var(--c); color: var(--textDark); font-size: 11.5px; display: flex; align-items: center; cursor: pointer; z-index: 1; transition: box-shadow 80ms, opacity 120ms; }
+    .bar .tx { position: sticky; left: 262px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 0 6px 0 9px; display: flex; align-items: center; gap: 4px; min-width: 0; pointer-events: none; }
+    .bar .tx b { font-weight: 600; }
+    .bar .tx .sub { color: var(--textMedium); }
+    .bar .tx svg { width: 12px; height: 12px; flex-shrink: 0; }
+    .bar::before { content: ''; position: absolute; left: -1px; top: -1px; bottom: -1px; width: 4px; border-radius: 5px 0 0 5px; background: var(--c); }
+    .bar:hover { box-shadow: 0 2px 8px rgba(16,24,40,.18); z-index: 2; }
+    .bar.sel { box-shadow: 0 0 0 2px var(--blue500), 0 2px 8px rgba(16,24,40,.18); z-index: 3; }
+    .bar.dim { opacity: .28; }
+    .bar.open { border-top-right-radius: 0; border-bottom-right-radius: 0; border-right-style: dotted; }
+    .bar.open::after { content: ''; position: absolute; right: -19px; top: -1px; bottom: -1px; width: 18px; background: linear-gradient(90deg, var(--bg), transparent); pointer-events: none; }
+    .bar.future { border-style: dashed; }
+    .bar.noloc { --c: var(--slate9); --bg: white; border-style: dashed; }
+    .bar.noloc::before { background: repeating-linear-gradient(180deg, var(--orange9) 0 3px, transparent 3px 6px); }
+    .bar.noloc .tx svg { color: var(--orange9); }
+    .bar.def { --c: var(--slate7); background: repeating-linear-gradient(135deg, var(--slate2) 0 5px, var(--slate4) 5px 10px); color: var(--textLight); border-color: var(--slate6); }
+    .bar.def.has-loc { background: repeating-linear-gradient(135deg, var(--bg) 0 5px, white 5px 10px); border-color: var(--c); color: var(--textMedium); }
+    .bar.def::before { display: none; }
+    body:not(.readonly) .bar.def { cursor: crosshair; }
+    .def-pill { pointer-events: auto; cursor: pointer; font-size: 10.5px; font-style: italic; background: rgba(255,255,255,.85); border: 1px solid var(--slate6); border-radius: 9px; padding: 0 7px; line-height: 16px; color: var(--textMedium); }
+    .def-pill:hover { border-color: var(--slate9); color: var(--textDark); }
+    .bar .grip { position: absolute; left: -2px; top: 0; bottom: 0; width: 9px; cursor: ew-resize; z-index: 2; border-radius: 5px 0 0 5px; }
+    .bar .grip::after { content: ''; position: absolute; left: 3px; top: 6px; bottom: 6px; width: 3px; border-left: 1px solid rgba(255,255,255,.9); border-right: 1px solid rgba(255,255,255,.9); opacity: 0; }
+    .bar:hover .grip::after { opacity: 1; }
+    .bar.dragging { box-shadow: 0 0 0 2px var(--blue500); z-index: 4; transition: none; }
+    .bar.flash { animation: barflash 1.8s ease; }
+    @keyframes barflash { 0%, 55% { box-shadow: 0 0 0 3px rgba(0,59,215,.55), 0 4px 14px rgba(0,59,215,.25); } 100% { box-shadow: none; } }
+    body.dragging-start, body.dragging-start * { cursor: ew-resize !important; user-select: none; }
+
+    .ghost-mark { position: absolute; top: 2px; bottom: 2px; width: 2px; margin-left: -1px; background: var(--blue500); z-index: 5; pointer-events: none; }
+    .ghost-mark::before { content: '+'; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 18px; height: 18px; border-radius: 50%; background: var(--blue500); color: white; font-size: 14px; font-weight: 600; line-height: 18px; text-align: center; box-shadow: 0 0 0 3px rgba(0,59,215,.2); }
+    .ghost-mark::after { content: ''; position: absolute; left: 2px; top: 0; bottom: 0; width: 60px; background: linear-gradient(90deg, rgba(0,59,215,.18), transparent); }
+
+    /* ---------- tooltip + popover ---------- */
+    .tl-tip { position: fixed; z-index: 1150; background: var(--slate12); color: white; font-size: 12px; line-height: 1.45; padding: 8px 10px; border-radius: 7px; box-shadow: var(--shadow-md); pointer-events: none; max-width: 300px; display: none; }
+    .tl-tip .t { font-weight: 600; font-size: 12.5px; margin-bottom: 2px; }
+    .tl-tip .m { color: #b9c0c6; }
+    .tl-tip .loc-dot { margin-right: 4px; }
+    .tl-tip .hint { margin-top: 4px; color: #9eb1ff; font-size: 11px; }
+    .card-pop { position: fixed; z-index: 1050; width: 330px; background: white; border: 1px solid var(--borderSubtle); border-radius: 10px; box-shadow: var(--shadow-lg); animation: popm 110ms ease; font-size: 13px; }
+    .card-pop .ph { display: flex; gap: 10px; align-items: flex-start; padding: 12px 12px 8px 14px; }
+    .card-pop .sw { width: 12px; height: 12px; border-radius: 3px; margin-top: 3px; flex-shrink: 0; border: 1px solid rgba(0,0,0,.1); }
+    .card-pop .pt { font-weight: 600; font-size: 14px; }
+    .card-pop dl { display: grid; grid-template-columns: 74px 1fr; gap: 6px 8px; margin: 0; padding: 4px 14px 10px; font-size: 12.5px; }
+    .card-pop dt { color: var(--textMedium); }
+    .card-pop dd { margin: 0; min-width: 0; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+    .card-pop .desc { padding: 0 14px 10px; font-size: 12.5px; color: var(--textMedium); line-height: 1.45; }
+    .card-pop .pa { display: flex; gap: 6px; padding: 10px 12px; border-top: 1px solid var(--borderSubtle); background: var(--slate1); border-radius: 0 0 10px 10px; flex-wrap: wrap; }
+    .card-pop .split { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; border-top: 1px solid var(--borderSubtle); background: var(--indigo2); color: var(--indigo11); font-size: 12.5px; font-weight: 500; padding: 9px 14px; cursor: pointer; text-align: left; }
+    .card-pop .split:hover { background: var(--indigo3); }
+    .card-pop .callout { margin: 0 14px 10px; }
+
+    .filter-pop { position: fixed; z-index: 1100; width: 290px; background: white; border: 1px solid var(--borderSubtle); border-radius: 8px; box-shadow: var(--shadow-md); padding: 8px; }
+    .filter-pop .opts { max-height: 320px; overflow: auto; margin-top: 6px; }
+    .filter-pop label { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 5px; font-size: 13px; cursor: pointer; }
+    .filter-pop label:hover { background: var(--slate3); }
+    .filter-pop .fp-foot { display: flex; justify-content: space-between; padding: 6px 4px 0; border-top: 1px solid var(--borderSubtle); margin-top: 6px; }
+
+    /* ---------- legend ---------- */
+    .legend { border-top: 1px solid var(--borderSubtle); padding: 8px 20px; font-size: 12px; color: var(--textMedium); background: white; }
+    .legend .keys { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+    .legend .key { display: inline-flex; align-items: center; gap: 6px; }
+    .legend .sw { width: 26px; height: 12px; border-radius: 3px; display: inline-block; }
+    .legend .sw.def { background: repeating-linear-gradient(135deg, var(--slate2) 0 3px, var(--slate5) 3px 6px); border: 1px solid var(--slate6); }
+    .legend .sw.nl { border: 1px dashed var(--slate9); background: white; }
+    .legend .sw.op { background: linear-gradient(90deg, #12a59440 60%, transparent); border: 1px solid #12a594; border-right: 0; }
+    .legend .sw.td { width: 2px; height: 14px; background: var(--tomato9); border-radius: 0; }
+    .legend .locs { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; max-height: 64px; overflow-y: auto; }
+    .legend .lc { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px 0 6px; border-radius: 11px; border: 1px solid var(--slate5); background: var(--slate2); font-size: 11.5px; cursor: pointer; color: var(--textDark); }
+    .legend .lc:hover { border-color: var(--slate8); }
+    .legend .lc.on { background: var(--hiContrast); color: white; border-color: var(--hiContrast); }
+    .legend .lc.off { opacity: .45; }
+    .legend .lc .n { color: var(--textLight); font-size: 10.5px; }
+    .legend .lc.on .n { color: #c1c8cd; }
+    .tl-empty { position: sticky; left: 0; width: min(100%, 1200px); }
+  </style>
+</head>
+<body>
+  <div class="app-backdrop">
+    <div class="modal-shell">
+      <header>
+        <div class="grow"><h1>Cameras, Deployments &amp; Locations</h1><div class="sub" id="summary"></div></div>
+        <button class="icon-btn" data-tip="Close"><i data-lucide="x"></i></button>
+      </header>
+      <div class="toolbar">
+        <div class="search"><i data-lucide="search"></i><input class="input" id="q" placeholder="Search cameras, deployments, locations…" /></div>
+        <span class="lbl-sm">Rows</span>
+        <div class="seg" id="modeSeg">
+          <button data-m="cameras"><i data-lucide="camera"></i>Cameras</button>
+          <button data-m="locations"><i data-lucide="map-pin"></i>Locations</button>
+        </div>
+        <span class="lbl-sm">Zoom</span>
+        <div class="seg" id="zoomSeg">
+          <button data-z="years">Years</button>
+          <button data-z="quarters">Quarters</button>
+          <button data-z="months">Months</button>
+        </div>
+        <button class="btn" id="locFilterBtn"><i data-lucide="filter"></i>Location<span id="locFilterCount"></span></button>
+        <button class="chip" id="wirelessChip"><i data-lucide="radio-tower"></i>Wireless only</button>
+        <span class="spacer"></span>
+        <button class="btn ghost sm" id="todayBtn" title="Scroll to today"><i data-lucide="calendar-check"></i>Today</button>
+        <button class="btn primary" id="addBtn" data-write><i data-lucide="plus"></i>Add<i data-lucide="chevron-down"></i></button>
+      </div>
+      <div class="active-filters" id="activeFilters"></div>
+      <div class="tl" id="tl"></div>
+      <div class="legend" id="legend"></div>
+    </div>
+  </div>
+  <div class="tl-tip" id="tip"></div>
+
+  <script>
+    const { esc, icon, refreshIcons, fmtRange, fmtCount, fmtCoords, fmtDateLong, locTag } = UI;
+    const S = Store;
+    UI.protoBar({
+      title: 'Design 5 · Timeline (Gantt schedule of deployments)',
+      notes: [
+        'Treats deployments as what they really are — <strong>contiguous spans of time</strong>. Each row is a camera (or a Location); bars are deployments <strong>colored by Location</strong>, so moves, gaps in metadata and "which camera was where, when" are visible at a glance. The hatched gray segment is the camera\'s <em>default</em> deployment (images before any dated deployment).',
+        '<strong>Rows: Locations</strong> pivots the same data: one row per site with every camera that has ever been there (overlapping cameras stack into sub-lanes), plus a <strong>"No location"</strong> group at the bottom that doubles as a migration worklist.',
+        '<strong>Direct manipulation:</strong> click blank (or hatched default) space in a row to start a new deployment on that date; drag a bar\'s <strong>left edge</strong> to shift its start date (snaps to days, clamped between neighbours, undoable). Click a bar for a detail card with Edit / Delete / Go to location / "New deployment from here"; double-click anywhere to split.',
+        'Search dims non-matching bars instead of hiding them, so context is kept. The Location filter, the legend chips and "Wireless only" all narrow rows; Zoom (Years → Months) trades overview for precision — Years fits the whole 2022–2027 range on screen.',
+        'Camera / Location labels open the full edit drawers (shared forms); ⋯ menus hold release, re-register, serial edits and delete. Read-only members get the same timeline with info cards instead of edit drawers and no drag handles.',
+        '<strong>Tradeoffs:</strong> great for spotting coverage gaps and scheduling, weaker for bulk tabular work (sorting by image count, exact dates) — those live in the hover tooltip / detail card. Very short deployments can be thin at the Years zoom.',
+      ],
+    });
+
+    // ------------------------------------------------------------------ constants & state
+    const DAY = 864e5;
+    const LBL = 260, LANE_H = 26, ROW_PAD = 8;
+    const T0 = new Date(2022, 0, 1).getTime();
+    const TEND = new Date(2027, 6, 1).getTime();
+    const TODAY = new Date(2026, 11, 9, 12).getTime();
+    const ZOOMS = { years: 0.5, quarters: 1.4, months: 4.2 };
+    const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const ui = { q: '', mode: 'cameras', zoom: 'quarters', locFilter: new Set(), wireless: false, legendOpen: true };
+    const tl = document.getElementById('tl');
+    const tip = document.getElementById('tip');
+
+    const ppd = () => ZOOMS[ui.zoom];
+    const X = (t) => ((Math.max(T0, Math.min(TEND, t)) - T0) / DAY) * ppd();
+    const W = () => X(TEND);
+    const tAt = (x) => { const d = new Date(T0 + (x / ppd()) * DAY); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
+    const fmtT = (t) => fmtDateLong(new Date(t).toISOString());
+    const toLocalInput = (t) => { const d = new Date(t); const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
+    const addDays = (t, n) => { const d = new Date(t); d.setDate(d.getDate() + n); return d.getTime(); };
+    const dur = (ms) => { const d = Math.round(ms / DAY); return d >= 365 ? `${(d / 365).toFixed(1)} years` : d >= 60 ? `${Math.round(d / 30.4)} months` : `${d} day${d === 1 ? '' : 's'}`; };
+    const isDef = (d) => d.editable === false;
+    const depKey = (d) => d.locationId || (isDef(d) ? null : '__none');
+    const qMatch = (s) => s && s.toLowerCase().includes(ui.q.toLowerCase());
+    const camOwnMatch = (c) => !ui.q || [c._id, c.name, c.make, c.model].some(qMatch);
+    const cssq = (s) => (window.CSS && CSS.escape ? CSS.escape(s) : s.replace(/"/g, '\\"'));
+
+    function geom(d) {
+      const s = d.startDate ? Date.parse(d.startDate) : T0;
+      let e = d.endDate ? Date.parse(d.endDate) : TODAY;
+      const future = s > TODAY;
+      if (e <= s) e = s + 30 * DAY;
+      return { s, e, open: !d.endDate && !future, future };
+    }
+
+    // ------------------------------------------------------------------ filtering
+    function cameraRows() {
+      return S.cameras().filter((c) => {
+        if (ui.wireless && !c.isWireless) return false;
+        if (ui.q && !S.matchCamera(c, ui.q)) return false;
+        if (ui.locFilter.size && !S.deployments(c._id).some((d) => ui.locFilter.has(depKey(d)))) return false;
+        return true;
+      });
+    }
+    const wirelessOk = (d) => !ui.wireless || !!S.camera(d.cameraId)?.isWireless;
+
+    // ------------------------------------------------------------------ bars
+    function barHtml(d, { mode, lane = 0, dim = false }) {
+      const g = geom(d);
+      const left = X(g.s), width = Math.max(4, X(g.e) - left);
+      const l = d.locationId && S.location(d.locationId);
+      const def = isDef(d);
+      const cls = ['bar'];
+      if (def) cls.push('def'); if (def && l) cls.push('has-loc');
+      if (!def && !l) cls.push('noloc');
+      if (g.open) cls.push('open'); if (g.future) cls.push('future');
+      if (dim) cls.push('dim');
+      const style = `left:${left}px;width:${width}px;top:${4 + lane * LANE_H + 1}px;${l ? `--c:${l.color};--bg:${l.color}2b;` : ''}`;
+      let label;
+      if (mode === 'cameras') {
+        if (def) label = `<span class="def-pill" data-defpill>default${l ? ` · ${esc(l.name)}` : ''}</span>`;
+        else label = `${l ? '' : icon('triangle-alert')}<b>${esc(d.name)}</b>${l && !d.name.toLowerCase().includes(l.name.toLowerCase()) ? `<span class="sub">· ${esc(l.name)}</span>` : ''}`;
+      } else {
+        const cam = S.camera(d.cameraId);
+        label = `${def ? '<span class="def-pill" data-defpill>default</span>' : ''}${!def && !l ? icon('triangle-alert') : ''}<b class="mono" style="font-size:11px">${esc(d.cameraId)}</b><span class="sub">${def ? '' : `· ${esc(d.name)}`}${cam?.name ? ` (${esc(cam.name)})` : ''}</span>`;
+      }
+      const grip = !def && S.canWrite() && d.startDate && Date.parse(d.startDate) >= T0 ? '<span class="grip" data-grip></span>' : '';
+      return `<div class="${cls.join(' ')}" style="${style}" data-dep="${d._id}" data-cam="${esc(d.cameraId)}">${grip}<span class="tx">${label}</span></div>`;
+    }
+
+    function pack(deps) {
+      const ends = [];
+      const items = deps.map((d) => ({ d, ...geom(d) })).sort((a, b) => a.s - b.s);
+      items.forEach((it) => { let i = ends.findIndex((e) => e <= it.s); if (i < 0) { i = ends.length; ends.push(0); } ends[i] = it.e + (it.open ? 20 / ppd() * DAY : 0); it.lane = i; });
+      return { items, lanes: Math.max(1, ends.length) };
+    }
+
+    // ------------------------------------------------------------------ rows
+    function camRow(c) {
+      const deps = S.deployments(c._id);
+      const own = camOwnMatch(c);
+      const bars = deps.map((d) => {
+        const dim = !isDef(d) && ((ui.q && !own && !S.matchDeployment(d, ui.q)) || (ui.locFilter.size && !ui.locFilter.has(depKey(d))));
+        return barHtml(d, { mode: 'cameras', dim });
+      }).join('');
+      const w = c.isWireless
+        ? `<span class="wdot ${c.active ? 'on' : 'off'}" title="${c.active ? 'Wireless · active' : 'Wireless · released from this project'}">${icon('radio-tower')}</span>`
+        : `<span class="wdot plain" title="Camera">${icon('camera')}</span>`;
+      return `<div class="tl-row" data-key="cam:${esc(c._id)}" style="height:${LANE_H + ROW_PAD}px">
+        <div class="lbl" data-a="cam-label" data-cam="${esc(c._id)}" title="${esc(c._id)}${c.name ? ' — ' + esc(c.name) : ''}${c.make ? ' · ' + esc(c.make) : ''}">${w}
+          <span class="name"><span class="serial">${esc(c._id)}</span>${c.name ? `<span class="nick">${esc(c.name)}</span>` : ''}</span>
+          ${c.isWireless && !c.active ? '<span class="rel-tag">released</span>' : ''}${c.createdVia === 'manual' && deps.length === 1 ? '<span class="rel-tag" style="background:white;border:1px dashed var(--slate7)">new</span>' : ''}
+          <span class="cnt">${deps.length - 1 || ''}</span>
+          <button class="icon-btn sm" data-a="cam-menu" data-cam="${esc(c._id)}" aria-label="Camera actions">${icon('ellipsis', 15)}</button>
+        </div>
+        <div class="lane" data-cam="${esc(c._id)}" style="width:${W()}px">${bars}</div></div>`;
+    }
+
+    function locRow(l, deps, locMatch) {
+      const { items, lanes } = pack(deps);
+      const bars = items.map((it) => barHtml(it.d, { mode: 'locations', lane: it.lane, dim: !!ui.q && !locMatch && !S.matchDeployment(it.d, ui.q) })).join('');
+      const nCams = new Set(deps.map((d) => d.cameraId)).size;
+      return `<div class="tl-row" data-key="loc:${l._id}" style="height:${lanes * LANE_H + ROW_PAD}px">
+        <div class="lbl" data-a="loc-label" data-loc="${l._id}" title="${esc(l.name)}${l.code ? ' (' + esc(l.code) + ')' : ''} · ${fmtCoords(l)}">
+          <span class="loc-dot" style="background:${l.color};width:11px;height:11px"></span>
+          <span class="name"><strong>${esc(l.name)}</strong>${l.code ? `<span class="code">${esc(l.code)}</span>` : ''}</span>
+          <span class="cnt" title="${nCams} camera(s), ${deps.length} deployment(s)">${deps.length ? `${icon('camera', 11)} ${nCams}` : ''}</span>
+          <button class="icon-btn sm" data-a="loc-menu" data-loc="${l._id}" aria-label="Location actions">${icon('ellipsis', 15)}</button>
+        </div>
+        <div class="lane" data-loc="${l._id}" style="width:${W()}px">${bars || `<span class="empty-hint">${icon('calendar-plus', 13)}${S.canWrite() ? 'No deployments yet — click to add' : 'No deployments yet'}</span>`}</div></div>`;
+    }
+
+    function rowsCameras() {
+      const cams = cameraRows();
+      return { html: cams.map(camRow).join(''), count: cams.length, noun: 'camera' };
+    }
+
+    function rowsLocations() {
+      let html = '', count = 0, extra = false;
+      const locs = S.locations().filter((l) => !ui.locFilter.size || ui.locFilter.has(l._id));
+      for (const l of locs) {
+        const all = S.deploymentsAtLocation(l._id);
+        const deps = all.filter(wirelessOk);
+        const locMatch = !ui.q || S.matchLocation(l, ui.q);
+        if (ui.q && !locMatch && !deps.some((d) => S.matchDeployment(d, ui.q))) continue;
+        if (ui.wireless && !deps.length) continue;
+        html += locRow(l, deps, locMatch); count++;
+      }
+      if (!ui.locFilter.size || ui.locFilter.has('__none')) {
+        const un = S.allDeployments().filter((d) => !d.locationId && !isDef(d) && wirelessOk(d) && (!ui.q || S.matchDeployment(d, ui.q)));
+        if (un.length) {
+          const byCam = {};
+          un.forEach((d) => (byCam[d.cameraId] = byCam[d.cameraId] || []).push(d));
+          extra = true;
+          html += `<div class="tl-row group" data-key="none" style="height:30px"><div class="lbl">${icon('map-pin-off', 14)} No location <span class="cnt" style="color:var(--amber11)">${un.length} deployment${un.length === 1 ? '' : 's'}</span></div><div class="lane" style="width:${W()}px"><span class="empty-hint" style="color:var(--amber11)">Dated deployments not yet linked to a Location — click a bar to assign one</span></div></div>`;
+          Object.keys(byCam).sort().forEach((cid) => {
+            const { items, lanes } = pack(byCam[cid]);
+            html += `<div class="tl-row sub-none" data-key="none:${esc(cid)}" style="height:${lanes * LANE_H + ROW_PAD}px">
+              <div class="lbl" data-a="cam-label" data-cam="${esc(cid)}">${icon('camera', 13)}<span class="name"><span class="serial">${esc(cid)}</span></span><span class="cnt"></span><button class="icon-btn sm" data-a="cam-menu" data-cam="${esc(cid)}">${icon('ellipsis', 15)}</button></div>
+              <div class="lane" data-cam="${esc(cid)}" data-noloc="1" style="width:${W()}px">${items.map((it) => barHtml(it.d, { mode: 'cameras', lane: it.lane })).join('')}</div></div>`;
+          });
+        }
+      }
+      return { html: html, count, noun: 'location', extra };
+    }
+
+    function headHtml(label) {
+      const w = W();
+      let yrs = '', subs = '', grid = '';
+      for (let y = 2022; y <= 2027; y++) {
+        const a = X(new Date(y, 0, 1).getTime()), b = X(new Date(y + 1, 0, 1).getTime());
+        if (b <= a) continue;
+        yrs += `<div class="yr" style="left:${a}px;width:${b - a}px"><span>${y}</span></div>`;
+        grid += `<div class="gl y" style="left:${a}px"></div>`;
+        const step = ui.zoom === 'years' ? 3 : 1;
+        for (let m = 0; m < 12; m += step) {
+          const sa = X(new Date(y, m, 1).getTime()), sb = X(new Date(y, m + step, 1).getTime());
+          if (sb <= sa) continue;
+          const txt = ui.zoom === 'years' ? `Q${m / 3 + 1}` : ui.zoom === 'quarters' ? MONTHS[m].slice(0, sb - sa < 34 ? 1 : 3) : MONTHS[m];
+          subs += `<div class="sb ${m === 0 ? 'y' : ''}" style="left:${sa}px;width:${sb - sa}px">${txt}</div>`;
+          if (m) grid += `<div class="gl" style="left:${sa}px"></div>`;
+        }
+      }
+      const tx = X(TODAY);
+      return {
+        head: `<div class="tl-head"><div class="corner">${label}</div><div class="ticks" style="width:${w}px">${yrs}${subs}<div class="today-pill" style="left:${tx}px">Today</div><div class="hover-date" id="hoverDate"></div></div></div>`,
+        grid: `<div class="grid" style="width:${w}px"><div class="future" style="left:${tx}px;right:0"></div>${grid}</div><div class="today-line" style="left:${LBL + tx}px"></div><div class="hover-line" id="hoverLine"></div>`,
+      };
+    }
+
+    // ------------------------------------------------------------------ render
+    function pruneFilter() { [...ui.locFilter].forEach((id) => id !== '__none' && !S.location(id) && ui.locFilter.delete(id)); }
+
+    function render() {
+      closePop();
+      pruneFilter();
+      const cams = S.cameras(), locs = S.locations(), deps = S.allDeployments();
+      document.getElementById('summary').textContent = `${S.state.project.name} · ${cams.length} cameras · ${deps.length - cams.length} dated deployments · ${locs.length} locations`;
+      document.querySelectorAll('#modeSeg button').forEach((b) => b.classList.toggle('on', b.dataset.m === ui.mode));
+      document.querySelectorAll('#zoomSeg button').forEach((b) => b.classList.toggle('on', b.dataset.z === ui.zoom));
+      document.getElementById('wirelessChip').classList.toggle('on', ui.wireless);
+      document.getElementById('locFilterCount').textContent = ui.locFilter.size ? ` (${ui.locFilter.size})` : '';
+      renderActiveFilters();
+      renderLegend();
+
+      const sl = tl.scrollLeft, st = tl.scrollTop;
+      const rows = ui.mode === 'cameras' ? rowsCameras() : rowsLocations();
+      const { head, grid } = headHtml(`${ui.mode === 'cameras' ? icon('camera', 13) : icon('map-pin', 13)}${rows.count} ${rows.noun}${rows.count === 1 ? '' : 's'}${rows.extra ? ' + unassigned' : ''}`);
+      const body = rows.html || `<div class="tl-empty"><div class="empty">${icon('search-x')}<div>No ${ui.mode} match your search and filters.</div><div style="margin-top:10px"><button class="btn sm" data-a="clear-all">Clear filters</button></div></div></div>`;
+      tl.innerHTML = `<div class="tl-inner" style="width:${LBL + W()}px">${head}<div class="tl-body">${grid}${body}</div></div>`;
+      tl.scrollLeft = sl; tl.scrollTop = st;
+      refreshIcons();
+    }
+
+    function renderActiveFilters() {
+      const el = document.getElementById('activeFilters');
+      const chips = [...ui.locFilter].map((id) => {
+        const l = S.location(id);
+        return `<span class="chip on" data-rmloc="${id}">${l ? `<span class="loc-dot" style="background:${l.color}"></span>${esc(l.name)}` : `${icon('map-pin-off', 12)}No location`} ${icon('x', 12)}</span>`;
+      });
+      if (ui.wireless) chips.push(`<span class="chip on" data-rmwireless>${icon('radio-tower', 12)}Wireless only ${icon('x', 12)}</span>`);
+      el.innerHTML = chips.length ? chips.join('') + '<button class="btn ghost sm" data-a="clear-all">Clear all</button>' : '';
+    }
+
+    function renderLegend() {
+      const el = document.getElementById('legend');
+      const locs = S.locations();
+      el.innerHTML = `<div class="keys">
+          <button class="btn ghost sm" data-lg="toggle" style="margin-left:-8px">${icon(ui.legendOpen ? 'chevron-down' : 'chevron-right', 14)}Legend</button>
+          <span class="key"><span class="sw" style="background:#8e4ec62b;border:1px solid #8e4ec6;border-left:4px solid #8e4ec6"></span>Deployment (color = Location)</span>
+          <span class="key"><span class="sw def"></span>Default deployment</span>
+          <span class="key"><span class="sw nl"></span>${icon('triangle-alert', 12)}No location</span>
+          <span class="key"><span class="sw op"></span>Ongoing</span>
+          <span class="key"><span class="sw td"></span>Today (Dec 9, 2026)</span>
+          <span class="spacer"></span>
+          <span class="key light" data-write>${icon('mouse-pointer-click', 13)}Click blank space to add · drag a bar's left edge to move its start</span>
+        </div>
+        ${ui.legendOpen ? `<div class="locs">${locs.map((l) => `<span class="lc ${ui.locFilter.has(l._id) ? 'on' : ui.locFilter.size ? 'off' : ''}" data-lg="${l._id}" title="Click to filter by ${esc(l.name)}"><span class="loc-dot" style="background:${l.color}"></span>${esc(l.name)}<span class="n">${S.deploymentsAtLocation(l._id).length}</span></span>`).join('')}
+          <span class="lc ${ui.locFilter.has('__none') ? 'on' : ui.locFilter.size ? 'off' : ''}" data-lg="__none" style="border-style:dashed">${icon('map-pin-off', 11)}No location</span></div>` : ''}`;
+      refreshIcons();
+    }
+
+    // ------------------------------------------------------------------ reveal / scroll helpers
+    function scrollToToday(smooth) {
+      const left = X(TODAY) - 0.82 * (tl.clientWidth - LBL);
+      tl.scrollTo({ left: Math.max(0, left), behavior: smooth ? 'smooth' : 'auto' });
+    }
+    function reveal({ key, depId }) {
+      let rowEl = key && tl.querySelector(`.tl-row[data-key="${cssq(key)}"]`);
+      const bar = depId && tl.querySelector(`.bar[data-dep="${depId}"]`);
+      if (!rowEl && bar) rowEl = bar.closest('.tl-row');
+      if (!rowEl) return false;
+      const headH = 46;
+      const top = rowEl.offsetTop - headH;
+      if (top < tl.scrollTop + headH || top + rowEl.offsetHeight > tl.scrollTop + tl.clientHeight - 40) tl.scrollTop = Math.max(0, top - 80);
+      if (bar) {
+        const bx = bar.offsetLeft;
+        if (bx < tl.scrollLeft || bx > tl.scrollLeft + tl.clientWidth - LBL - 60) tl.scrollLeft = Math.max(0, bx - (tl.clientWidth - LBL) * 0.3);
+        bar.classList.remove('flash'); void bar.offsetWidth; bar.classList.add('flash');
+      }
+      rowEl.classList.remove('flash'); void rowEl.offsetWidth; rowEl.classList.add('flash');
+      return true;
+    }
+    function goto(mode, opts) { if (ui.mode !== mode) { ui.mode = mode; render(); } setTimeout(() => reveal(opts), 0); }
+
+    // ------------------------------------------------------------------ drawers
+    function openCamera(cameraId) {
+      closePop();
+      const d = UI.drawer({ title: cameraId ? 'Edit camera' : 'New camera', sub: cameraId ? `<span class="mono">${esc(cameraId)}</span>` : 'Add a camera before its images are uploaded' });
+      Forms.camera(d.el.querySelector('.body'), {
+        cameraId, onCancel: d.close,
+        onDone: (r) => { d.close(); goto('cameras', { key: 'cam:' + r.cameraId }); if (r.addDeployment) openDep({ cameraId: r.cameraId }); },
+      });
+    }
+    function openSerial(cameraId) {
+      closePop();
+      const d = UI.drawer({ title: 'Edit serial number', sub: `<span class="mono">${esc(cameraId)}</span>` });
+      Forms.serial(d.el.querySelector('.body'), { cameraId, onCancel: d.close, onDone: (r) => { d.close(); goto('cameras', { key: 'cam:' + r.cameraId }); } });
+    }
+    function openWireless(serial, make) {
+      closePop();
+      const d = UI.drawer({ title: 'Register a wireless camera', width: 520 });
+      Forms.wireless(d.el.querySelector('.body'), { serial, make, onCancel: d.close, onDone: (r) => { d.close(); goto('cameras', { key: 'cam:' + r.cameraId }); } });
+    }
+    function openDep({ cameraId, depId, locationId, start, ghost } = {}) {
+      closePop();
+      const dep = depId && S.deployment(cameraId, depId);
+      const title = dep ? (isDef(dep) ? 'Default deployment' : 'Edit deployment') : start ? `New deployment starting ${fmtT(start)}` : 'New deployment';
+      const loc = locationId && S.location(locationId);
+      const sub = [cameraId && `Camera <span class="mono">${esc(cameraId)}</span>`, !dep && loc && `at <span class="loc-dot" style="background:${loc.color}"></span> ${esc(loc.name)}`].filter(Boolean).join(' · ');
+      const d = UI.drawer({ title, sub, width: 540, onClose: () => ghost && ghost.remove() });
+      const body = d.el.querySelector('.body');
+      Forms.deployment(body, {
+        cameraId, depId, locationId, onCancel: d.close,
+        onDone: (r) => { d.close(); setTimeout(() => reveal({ depId: r.depId }), 0); },
+      });
+      if (start && !dep) {
+        const inp = body.querySelector('[name=start]');
+        if (inp) { inp.value = toLocalInput(start); inp.dispatchEvent(new Event('input', { bubbles: true })); }
+      }
+    }
+    function openLocation(locationId) {
+      closePop();
+      const l = locationId && S.location(locationId);
+      const d = UI.drawer({ title: l ? 'Edit location' : 'New location', sub: l ? `<span class="loc-dot" style="background:${l.color}"></span> ${esc(l.name)}` : 'A physical site where one or more cameras are deployed', width: 560 });
+      Forms.location(d.el.querySelector('.body'), {
+        locationId, onCancel: d.close,
+        onDone: (r) => { d.close(); if (r.locationId) goto('locations', { key: 'loc:' + r.locationId }); },
+      });
+    }
+    const camHandlers = {
+      onEdit: (c) => openCamera(c._id), onAddDeployment: (c) => openDep({ cameraId: c._id }), onEditSerial: (c) => openSerial(c._id),
+      onDelete: (c) => Forms.deleteCamera(c), onRelease: (c) => Forms.release(c), onReregister: (c) => Forms.reregister(c),
+      onViewImages: () => UI.toast('Would close modal and filter images to this camera'),
+    };
+    function locMenu(anchor, l) {
+      const w = S.canWrite();
+      UI.menu(anchor, [
+        { label: 'View images', icon: 'images', onClick: () => UI.toast('Would close modal and filter images to this location') },
+        { label: ui.locFilter.has(l._id) && ui.locFilter.size === 1 ? 'Clear location filter' : 'Filter to this location', icon: 'filter', onClick: () => { const only = ui.locFilter.has(l._id) && ui.locFilter.size === 1; ui.locFilter.clear(); if (!only) ui.locFilter.add(l._id); render(); } },
+        w && 'sep',
+        w && { label: 'Edit location & assignments', icon: 'pencil', onClick: () => openLocation(l._id) },
+        w && { label: 'Add deployment here', icon: 'map-pin-plus', onClick: () => openDep({ locationId: l._id }) },
+        w && 'sep',
+        w && { label: 'Delete location', icon: 'trash-2', danger: true, onClick: () => Forms.deleteLocation(l) },
+      ].filter(Boolean));
+    }
+
+    // ------------------------------------------------------------------ popover cards
+    let pop = null, popBar = null;
+    function closePop() {
+      if (pop) { pop.remove(); pop = null; }
+      if (popBar) { popBar.classList.remove('sel'); popBar = null; }
+    }
+    function placePop(el, rect, clientX) {
+      document.body.appendChild(el);
+      const w = el.offsetWidth, h = el.offsetHeight;
+      let left = Math.min(Math.max(8, (clientX ?? rect.left) - 40), window.innerWidth - w - 8);
+      let top = rect.bottom + 8;
+      if (top + h > window.innerHeight - 8) top = Math.max(8, rect.top - h - 8);
+      el.style.left = left + 'px'; el.style.top = top + 'px';
+      refreshIcons();
+    }
+    function makePop(html) { closePop(); const el = document.createElement('div'); el.className = 'card-pop'; el.innerHTML = html; pop = el; return el; }
+
+    function depPop(bar, d, clientX, clickT) {
+      const el = makePop('');
+      popBar = bar; bar.classList.add('sel');
+      const cam = S.camera(d.cameraId), l = d.locationId && S.location(d.locationId);
+      const g = geom(d), w = S.canWrite(), def = isDef(d);
+      const inLoc = ui.mode === 'locations';
+      const goBtn = inLoc
+        ? `<button class="btn sm" data-pa="go-cam">${icon('camera', 13)}Go to camera</button>`
+        : l ? `<button class="btn sm" data-pa="go-loc">${icon('map-pin', 13)}Go to location</button>`
+        : w ? `<button class="btn sm" data-pa="edit">${icon('map-pin-plus', 13)}Assign location</button>` : '';
+      const canSplit = w && clickT && clickT > (d.startDate ? Date.parse(d.startDate) : -Infinity) + DAY / 2;
+      el.innerHTML = `
+        <div class="ph"><span class="sw" style="${l ? `background:${l.color}` : def ? 'background:repeating-linear-gradient(135deg,#f1f3f5 0 3px,#dfe3e6 3px 6px)' : 'background:white;border:1px dashed #889096'}"></span>
+          <div class="grow"><div class="pt truncate">${def ? 'Default deployment' : esc(d.name)}</div><div class="small muted">${fmtRange(d.startDate, d.endDate, true)}</div></div>
+          <button class="icon-btn sm" data-pa="close">${icon('x', 15)}</button></div>
+        <dl>
+          <dt>Camera</dt><dd><span class="mono">${esc(d.cameraId)}</span>${cam?.name ? `<span class="muted">${esc(cam.name)}</span>` : ''}${cam?.isWireless ? `<span class="badge wireless">${icon('radio-tower', 11)}${cam.active ? 'wireless' : 'released'}</span>` : ''}</dd>
+          <dt>Location</dt><dd>${l ? locTag(l, { code: true }) : def ? '<span class="light italic">—</span>' : `<span class="badge warn">${icon('triangle-alert', 11)}needs location</span>`}${d.location ? `<span class="small muted" title="${fmtCoords(d.location)}">${icon('crosshair', 12)}own coords</span>` : ''}</dd>
+          <dt>Duration</dt><dd>${def && !d.startDate ? '<span class="muted">Until first dated deployment</span>' : dur(g.e - g.s) + (g.open ? ' <span class="badge active">ongoing</span>' : '')}</dd>
+          <dt>Images</dt><dd>${fmtCount(d.imageCount)}</dd>
+        </dl>
+        ${d.description ? `<div class="desc">${esc(d.description)}</div>` : ''}
+        ${def ? `<div class="callout info">${icon('info')}<p>Holds images not covered by a dated deployment. Its name & dates are locked, but you can give it a Location.</p></div>` : ''}
+        ${w || goBtn ? `<div class="pa">
+          ${w ? `<button class="btn sm primary" data-pa="edit">${icon(def ? 'map-pin-plus' : 'pencil', 13)}${def ? 'Assign location' : 'Edit'}</button>` : ''}
+          ${w && !def ? `<button class="btn sm danger" data-pa="delete">${icon('trash-2', 13)}Delete</button>` : ''}
+          <span class="spacer"></span>${goBtn.includes('data-pa="edit"') && w ? '' : goBtn}</div>` : ''}
+        ${canSplit ? `<button class="split" data-pa="split">${icon('calendar-plus', 14)}New deployment from <strong>${fmtT(clickT)}</strong><span class="spacer"></span>${icon('arrow-right', 13)}</button>` : ''}`;
+      placePop(el, bar.getBoundingClientRect(), clientX);
+      el.onclick = (e) => {
+        const b = e.target.closest('[data-pa]'); if (!b) return;
+        const a = b.dataset.pa;
+        if (a === 'close') return closePop();
+        if (a === 'edit') return openDep({ cameraId: d.cameraId, depId: d._id });
+        if (a === 'delete') { closePop(); return Forms.deleteDeployment(S.deployment(d.cameraId, d._id)); }
+        if (a === 'go-loc') { closePop(); return goto('locations', { key: 'loc:' + l._id, depId: d._id }); }
+        if (a === 'go-cam') { closePop(); return goto('cameras', { key: 'cam:' + d.cameraId, depId: d._id }); }
+        if (a === 'split') {
+          const lane = bar.parentElement;
+          return openDep({ cameraId: d.cameraId, locationId: inLoc ? lane.dataset.loc : undefined, start: clickT, ghost: ghostAt(lane, X(clickT)) });
+        }
+      };
+    }
+
+    function camInfoPop(anchor, c) {
+      const deps = S.deployments(c._id), cur = S.currentLocation(c._id);
+      const el = makePop(`
+        <div class="ph"><span class="wdot ${c.isWireless ? (c.active ? 'on' : 'off') : 'plain'}">${icon(c.isWireless ? 'radio-tower' : 'camera')}</span><div class="grow"><div class="pt mono truncate">${esc(c._id)}</div><div class="small muted">${esc([c.name, c.make, c.model].filter(Boolean).join(' · ')) || '—'}</div></div><button class="icon-btn sm" data-pa="close">${icon('x', 15)}</button></div>
+        <dl><dt>Status</dt><dd>${UI.camBadges(c) || '<span class="muted">Uploaded via images</span>'}</dd>
+          <dt>Now at</dt><dd>${locTag(cur)}</dd>
+          <dt>Deploym.</dt><dd>${deps.length - 1} dated + default</dd>
+          <dt>Images</dt><dd>${fmtCount(S.imageCount(c._id))}</dd>
+          ${c.isWireless ? `<dt>Last image</dt><dd>${UI.relTime(c.lastImageAt)}</dd>` : ''}</dl>
+        ${c.notes ? `<div class="desc">${esc(c.notes)}</div>` : ''}`);
+      placePop(el, anchor.getBoundingClientRect(), anchor.getBoundingClientRect().left + 40);
+      el.onclick = (e) => e.target.closest('[data-pa=close]') && closePop();
+    }
+    function locInfoPop(anchor, l) {
+      const deps = S.deploymentsAtLocation(l._id);
+      const el = makePop(`
+        <div class="ph"><span class="sw" style="background:${l.color}"></span><div class="grow"><div class="pt truncate">${esc(l.name)}</div><div class="small muted mono">${esc(l.code || '')} ${fmtCoords(l)}</div></div><button class="icon-btn sm" data-pa="close">${icon('x', 15)}</button></div>
+        <dl><dt>Elevation</dt><dd>${l.elevation != null ? l.elevation + ' m' : '—'}</dd>
+          <dt>Cameras</dt><dd>${S.camerasAtLocation(l._id).length} over time</dd>
+          <dt>Deploym.</dt><dd>${deps.length}</dd>
+          <dt>Images</dt><dd>${fmtCount(deps.reduce((s, d) => s + d.imageCount, 0))}</dd></dl>
+        ${l.notes ? `<div class="desc">${esc(l.notes)}</div>` : ''}`);
+      placePop(el, anchor.getBoundingClientRect(), anchor.getBoundingClientRect().left + 40);
+      el.onclick = (e) => e.target.closest('[data-pa=close]') && closePop();
+    }
+
+    document.addEventListener('mousedown', (e) => { if (pop && !pop.contains(e.target) && !e.target.closest('.menu')) closePop(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && pop) closePop(); });
+    window.addEventListener('resize', closePop);
+
+    // ------------------------------------------------------------------ creating from the canvas
+    function ghostAt(lane, x) {
+      tl.querySelectorAll('.ghost-mark').forEach((g) => g.remove());
+      const g = document.createElement('div'); g.className = 'ghost-mark'; g.style.left = x + 'px';
+      lane.appendChild(g);
+      return g;
+    }
+    function createFromLane(lane, clientX) {
+      if (!S.canWrite()) return;
+      const x = clientX - lane.getBoundingClientRect().left;
+      const t = tAt(x);
+      const ghost = ghostAt(lane, X(t));
+      if (lane.dataset.loc) return openDep({ locationId: lane.dataset.loc, start: t, ghost });
+      if (lane.dataset.cam) return openDep({ cameraId: lane.dataset.cam, start: t, ghost });
+      ghost.remove();
+    }
+
+    // ------------------------------------------------------------------ tooltip + hover guide
+    function tipHtml(d) {
+      const cam = S.camera(d.cameraId), l = d.locationId && S.location(d.locationId), g = geom(d);
+      const hint = S.canWrite() ? (isDef(d) ? (ui.mode === 'cameras' ? 'Click to start a new deployment here · click the "default" pill for details' : 'Click for details') : 'Click for details · drag left edge to change start') : '';
+      return `<div class="t">${isDef(d) ? 'Default deployment' : esc(d.name)}</div>
+        <div><span class="m">Camera</span> <span class="mono">${esc(d.cameraId)}</span>${cam?.name ? ` · ${esc(cam.name)}` : ''}</div>
+        <div><span class="m">Location</span> ${l ? `<span class="loc-dot" style="background:${l.color}"></span>${esc(l.name)}` : '<span style="color:#ffcca7">none</span>'}</div>
+        <div>${fmtRange(d.startDate, d.endDate, true).replace(/class="(italic )?light"/g, 'class="m"')}${d.startDate ? ` <span class="m">(${dur(g.e - g.s)})</span>` : ''}</div>
+        <div><span class="m">Images</span> ${fmtCount(d.imageCount)}</div>${hint ? `<div class="hint">${hint}</div>` : ''}`;
+    }
+    function moveTip(e) {
+      const w = tip.offsetWidth, h = tip.offsetHeight;
+      let x = e.clientX + 14, y = e.clientY + 16;
+      if (x + w > window.innerWidth - 8) x = e.clientX - w - 14;
+      if (y + h > window.innerHeight - 8) y = e.clientY - h - 12;
+      tip.style.left = x + 'px'; tip.style.top = y + 'px';
+    }
+    let tipDep = null;
+    tl.addEventListener('mousemove', (e) => {
+      if (drag) return;
+      const bar = e.target.closest('.bar');
+      if (bar && !pop) {
+        if (tipDep !== bar.dataset.dep) { const d = S.deployment(bar.dataset.cam, bar.dataset.dep); if (d) { tip.innerHTML = tipHtml(d); tipDep = bar.dataset.dep; } }
+        tip.style.display = 'block'; moveTip(e);
+      } else { tip.style.display = 'none'; tipDep = null; }
+      const lane = e.target.closest('.lane');
+      const hl = document.getElementById('hoverLine'), hd = document.getElementById('hoverDate');
+      if (lane && hl && !lane.closest('.group')) {
+        const x = e.clientX - lane.getBoundingClientRect().left;
+        const t = tAt(x);
+        hl.style.display = hd.style.display = 'block';
+        hd.style.left = X(t) + 'px'; hl.style.left = LBL + X(t) + 'px';
+        const blank = !bar || bar.classList.contains('def') && ui.mode === 'cameras' && !e.target.closest('[data-defpill]');
+        hd.textContent = fmtT(t) + (S.canWrite() && blank && !lane.dataset.noloc ? '  ·  click to add' : '');
+      } else if (hl) { hl.style.display = hd.style.display = 'none'; }
+    });
+    tl.addEventListener('mouseleave', () => {
+      tip.style.display = 'none'; tipDep = null;
+      const hl = document.getElementById('hoverLine'), hd = document.getElementById('hoverDate');
+      if (hl) hl.style.display = hd.style.display = 'none';
+    });
+    tl.addEventListener('scroll', () => { closePop(); tip.style.display = 'none'; }, { passive: true });
+
+    // ------------------------------------------------------------------ drag left edge
+    let drag = null, suppressClick = false;
+    tl.addEventListener('mousedown', (e) => {
+      const grip = e.target.closest('[data-grip]');
+      if (!grip || !S.canWrite() || e.button !== 0) return;
+      e.preventDefault(); e.stopPropagation();
+      closePop();
+      const bar = grip.closest('.bar'), lane = bar.parentElement;
+      const cid = bar.dataset.cam, did = bar.dataset.dep;
+      const deps = S.deployments(cid), i = deps.findIndex((x) => x._id === did);
+      const d = deps[i], prev = deps[i - 1], next = deps[i + 1];
+      const orig = Date.parse(d.startDate);
+      const minT = Math.max(T0, prev && prev.startDate ? Date.parse(prev.startDate) + DAY : T0);
+      const maxT = Math.min(TEND - DAY, next ? Date.parse(next.startDate) - DAY : TEND - DAY);
+      drag = {
+        bar, cid, did, orig, startX: e.clientX, days: 0,
+        minD: Math.ceil((minT - orig) / DAY), maxD: Math.floor((maxT - orig) / DAY),
+        right: bar.offsetLeft + bar.offsetWidth,
+        prevBar: prev && ui.mode === 'cameras' ? lane.querySelector(`.bar[data-dep="${prev._id}"]`) : null,
+      };
+      if (drag.prevBar) drag.prevLeft = drag.prevBar.offsetLeft;
+      bar.classList.add('dragging'); document.body.classList.add('dragging-start');
+      tip.style.display = 'block';
+      onDragMove(e);
+    });
+    function onDragMove(e) {
+      if (!drag) return;
+      let days = Math.round((e.clientX - drag.startX) / ppd());
+      days = Math.max(drag.minD, Math.min(drag.maxD, days));
+      drag.days = days;
+      const t = addDays(drag.orig, days);
+      const left = X(t);
+      drag.bar.style.left = left + 'px';
+      drag.bar.style.width = Math.max(4, drag.right - left) + 'px';
+      if (drag.prevBar) drag.prevBar.style.width = Math.max(4, left - drag.prevLeft) + 'px';
+      const atLimit = days === drag.minD || days === drag.maxD;
+      tip.innerHTML = `<div class="t">${icon('calendar', 12)} Start: ${fmtT(t)}</div><div class="m">${days === 0 ? 'unchanged' : `${days > 0 ? '+' : '−'}${Math.abs(days)} day${Math.abs(days) === 1 ? '' : 's'}`}${atLimit && days !== 0 ? ' · limit reached (neighbouring deployment)' : ''}</div>`;
+      refreshIcons();
+      moveTip(e);
+    }
+    document.addEventListener('mousemove', (e) => drag && onDragMove(e));
+    document.addEventListener('mouseup', () => {
+      if (!drag) return;
+      const { cid, did, orig, days, bar } = drag;
+      drag = null;
+      document.body.classList.remove('dragging-start'); bar.classList.remove('dragging');
+      tip.style.display = 'none'; tipDep = null;
+      suppressClick = true; setTimeout(() => (suppressClick = false), 0);
+      if (!days) return;
+      const t = addDays(orig, days);
+      const res = S.updateDeployment(cid, did, { startDate: new Date(t).toISOString() });
+      if (UI.result(res, `Start moved to ${fmtT(t)} (${days > 0 ? '+' : '−'}${Math.abs(days)}d)`)) setTimeout(() => reveal({ depId: did }), 0);
+      else render();
+    });
+
+    // ------------------------------------------------------------------ canvas clicks
+    tl.addEventListener('click', (e) => {
+      if (suppressClick) return;
+      const a = e.target.closest('[data-a]');
+      if (a) {
+        e.stopPropagation();
+        const act = a.dataset.a;
+        if (act === 'clear-all') { ui.locFilter.clear(); ui.wireless = false; ui.q = ''; document.getElementById('q').value = ''; return render(); }
+        if (act === 'cam-menu') { closePop(); return UI.menu(a, UI.cameraMenuItems(S.camera(a.dataset.cam), camHandlers)); }
+        if (act === 'loc-menu') { closePop(); return locMenu(a, S.location(a.dataset.loc)); }
+        if (act === 'cam-label') { const c = S.camera(a.dataset.cam); return S.canWrite() ? openCamera(c._id) : camInfoPop(a, c); }
+        if (act === 'loc-label') { const l = S.location(a.dataset.loc); return S.canWrite() ? openLocation(l._id) : locInfoPop(a, l); }
+        return;
+      }
+      const bar = e.target.closest('.bar');
+      const lane = e.target.closest('.lane');
+      if (!lane) return;
+      const clickT = tAt(e.clientX - lane.getBoundingClientRect().left);
+      if (bar) {
+        const d = S.deployment(bar.dataset.cam, bar.dataset.dep); if (!d) return;
+        const defAsBlank = isDef(d) && S.canWrite() && !e.target.closest('[data-defpill]') && !lane.dataset.loc;
+        if (!defAsBlank) { tip.style.display = 'none'; return depPop(bar, d, e.clientX, clickT); }
+      }
+      closePop();
+      if (lane.dataset.noloc && !bar) return;
+      createFromLane(lane, e.clientX);
+    });
+    tl.addEventListener('dblclick', (e) => {
+      const bar = e.target.closest('.bar'), lane = e.target.closest('.lane');
+      if (!bar || !lane || !S.canWrite() || e.target.closest('[data-grip]')) return;
+      closePop();
+      const t = tAt(e.clientX - lane.getBoundingClientRect().left);
+      openDep({ cameraId: bar.dataset.cam, locationId: lane.dataset.loc, start: t, ghost: ghostAt(lane, X(t)) });
+    });
+
+    // ------------------------------------------------------------------ toolbar
+    document.getElementById('q').oninput = UI.debounce((e) => { ui.q = e.target.value.trim(); render(); }, 120);
+    document.getElementById('modeSeg').onclick = (e) => { const b = e.target.closest('[data-m]'); if (b && b.dataset.m !== ui.mode) { ui.mode = b.dataset.m; tl.scrollTop = 0; render(); } };
+    document.getElementById('zoomSeg').onclick = (e) => {
+      const b = e.target.closest('[data-z]'); if (!b || b.dataset.z === ui.zoom) return;
+      const viewW = tl.clientWidth - LBL;
+      const centerT = T0 + ((tl.scrollLeft + viewW / 2) / ppd()) * DAY;
+      ui.zoom = b.dataset.z; render();
+      tl.scrollLeft = Math.max(0, X(centerT) - viewW / 2);
+    };
+    document.getElementById('wirelessChip').onclick = () => { ui.wireless = !ui.wireless; render(); };
+    document.getElementById('todayBtn').onclick = () => scrollToToday(true);
+    document.getElementById('activeFilters').onclick = (e) => {
+      const r = e.target.closest('[data-rmloc]'); if (r) { ui.locFilter.delete(r.dataset.rmloc); return render(); }
+      if (e.target.closest('[data-rmwireless]')) { ui.wireless = false; return render(); }
+      if (e.target.closest('[data-a=clear-all]')) { ui.locFilter.clear(); ui.wireless = false; return render(); }
+    };
+    document.getElementById('legend').onclick = (e) => {
+      const b = e.target.closest('[data-lg]'); if (!b) return;
+      const k = b.dataset.lg;
+      if (k === 'toggle') { ui.legendOpen = !ui.legendOpen; return renderLegend(); }
+      ui.locFilter.has(k) ? ui.locFilter.delete(k) : ui.locFilter.add(k);
+      render();
+    };
+    document.getElementById('addBtn').onclick = (e) => UI.menu(e.currentTarget, [
+      { label: 'New camera', icon: 'camera', onClick: () => openCamera() },
+      { label: 'Register wireless camera', icon: 'radio-tower', onClick: () => openWireless() },
+      'sep',
+      { label: 'New deployment', icon: 'map-pin-plus', onClick: () => openDep({}) },
+      { label: 'New location', icon: 'map-pinned', onClick: () => openLocation() },
+    ]);
+
+    let fpop = null;
+    document.getElementById('locFilterBtn').onclick = (e) => {
+      if (fpop) { fpop.remove(); fpop = null; return; }
+      fpop = document.createElement('div'); fpop.className = 'filter-pop';
+      const r = e.currentTarget.getBoundingClientRect(); fpop.style.left = r.left + 'px'; fpop.style.top = r.bottom + 4 + 'px';
+      const draw = (q = '') => {
+        const none = { _id: '__none', name: 'No location', color: 'transparent' };
+        const nNone = S.allDeployments().filter((d) => !d.locationId && !isDef(d)).length;
+        fpop.querySelector('.opts').innerHTML = [none, ...S.locations()].filter((l) => S.matchLocation(l, q)).map((l) => `<label><input type="checkbox" value="${l._id}" ${ui.locFilter.has(l._id) ? 'checked' : ''}><span class="loc-dot" style="background:${l.color};${l._id === '__none' ? 'border:1px dashed var(--slate9)' : ''}"></span><span class="grow truncate">${l._id === '__none' ? '<em>No location</em>' : esc(l.name)}</span><span class="small light">${l._id === '__none' ? nNone : S.deploymentsAtLocation(l._id).length}</span></label>`).join('');
+      };
+      fpop.innerHTML = `<div class="search">${icon('search')}<input class="input" placeholder="Filter locations…"></div><div class="opts"></div><div class="fp-foot"><button class="btn ghost sm" data-fp="clear">Clear</button><button class="btn sm" data-fp="done">Done</button></div>`;
+      document.body.appendChild(fpop); draw(); refreshIcons();
+      fpop.querySelector('input.input').oninput = (ev) => draw(ev.target.value);
+      fpop.onchange = (ev) => { if (ev.target.type !== 'checkbox') return; ev.target.checked ? ui.locFilter.add(ev.target.value) : ui.locFilter.delete(ev.target.value); render(); };
+      fpop.onclick = (ev) => {
+        const b = ev.target.closest('[data-fp]'); if (!b) return;
+        if (b.dataset.fp === 'clear') { ui.locFilter.clear(); render(); draw(fpop.querySelector('input.input').value); }
+        else { fpop.remove(); fpop = null; }
+      };
+      setTimeout(() => document.addEventListener('mousedown', function h(ev) { if (fpop && !fpop.contains(ev.target) && !ev.target.closest('#locFilterBtn')) { fpop.remove(); fpop = null; document.removeEventListener('mousedown', h); } }), 0);
+    };
+
+    Store.subscribe(render);
+    render();
+    scrollToToday(false);
+  </script>
+</body>
+</html>

@@ -1,0 +1,1094 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Design 3 · Inspector — Animl camera admin prototype</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="shared/tokens.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+  <script src="shared/store.js"></script>
+  <script src="shared/ui.js"></script>
+  <script src="shared/forms.js"></script>
+  <style>
+    .modal-shell { width: min(1280px, 100%); height: calc(100vh - 140px); min-height: 600px; }
+    .modal-shell > header .hdr-ic { width: 34px; height: 34px; border-radius: 8px; background: var(--slate3); display: flex; align-items: center; justify-content: center; color: var(--textMedium); }
+    body:not(.readonly) .ro-only { display: none !important; }
+    kbd { font-family: var(--mono); font-size: 10.5px; border: 1px solid var(--slate7); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: white; color: var(--textMedium); line-height: 15px; }
+    mark { background: #fff1a8; color: inherit; border-radius: 2px; padding: 0 1px; }
+    .count-pill { font-size: 11px; background: var(--slate3); border-radius: var(--pill); padding: 1px 7px; color: var(--textMedium); font-weight: 500; }
+    .nowrap { white-space: nowrap; }
+
+    /* ---------- split ---------- */
+    .split { flex: 1; display: grid; grid-template-columns: 340px minmax(0, 1fr); min-height: 0; }
+
+    /* ---------- left pane ---------- */
+    .lp { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--borderSubtle); background: var(--slate1); }
+    .lp-top { padding: 12px 14px 10px; display: flex; flex-direction: column; gap: 9px; border-bottom: 1px solid var(--borderSubtle); }
+    .lp-top .seg { flex: 1; }
+    .lp-top .seg button { flex: 1; justify-content: center; }
+    .seg .cnt { font-size: 11px; color: var(--textLight); background: var(--slate3); padding: 0 6px; border-radius: var(--pill); }
+    .seg button.on .cnt { background: var(--slate4); color: var(--textMedium); }
+    .add-btn { width: 32px; padding: 0; }
+    .search kbd { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+    .search .input:focus ~ kbd { display: none; }
+    .filters { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .filters .chip { height: 26px; font-size: 12px; padding: 0 9px; gap: 5px; }
+    .filters .chip [data-lucide], .filters .chip svg { width: 13px; height: 13px; }
+    .active-filters { display: flex; gap: 5px; flex-wrap: wrap; }
+    .active-filters:empty { display: none; }
+    .active-filters .chip { height: 22px; font-size: 11.5px; padding: 0 8px; }
+    .lp-meta { display: flex; align-items: center; gap: 6px; padding: 6px 14px; font-size: 12px; color: var(--textMedium); border-bottom: 1px solid var(--slate4); }
+    .lp-meta select { border: 0; background: transparent; font: inherit; font-weight: 600; color: var(--textDark); cursor: pointer; padding: 2px; border-radius: 4px; }
+    .lp-meta select:hover { background: var(--slate4); }
+    .lp-list { flex: 1; overflow-y: auto; padding: 6px; outline: none; }
+    .li { display: flex; gap: 10px; padding: 8px 10px; border-radius: 7px; cursor: pointer; align-items: flex-start; border: 1px solid transparent; margin-bottom: 1px; }
+    .li:hover { background: var(--slate3); }
+    .li.on { background: var(--indigo3); border-color: var(--indigo6); }
+    .li-ic { position: relative; width: 30px; height: 30px; border-radius: 7px; background: var(--slate3); color: var(--textMedium); display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px; }
+    .li.on .li-ic { background: white; }
+    .li-ic.w { background: var(--indigo3); color: var(--indigo11); }
+    .li.on .li-ic.w { background: white; }
+    .sdot { position: absolute; right: -3px; bottom: -3px; width: 11px; height: 11px; border-radius: 50%; border: 2px solid white; }
+    .sdot.live { background: var(--green9); }
+    .sdot.off { background: var(--slate8); }
+    .li-l1 { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; }
+    .li-title { font-weight: 600; min-width: 0; }
+    .li-sub { color: var(--textMedium); font-size: 12px; min-width: 0; }
+    .li-l2 { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--textMedium); margin-top: 3px; min-width: 0; }
+    .li-why { font-size: 11.5px; color: var(--indigo11); margin-top: 3px; display: flex; gap: 4px; align-items: center; min-width: 0; }
+    .mini-badge { font-size: 10.5px; padding: 0 6px; border-radius: var(--pill); border: 1px dashed var(--slate8); color: var(--textLight); line-height: 16px; }
+    .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green9); display: inline-block; box-shadow: 0 0 0 2px var(--green4); }
+    .hidden-note { display: flex; align-items: center; gap: 6px; margin: 2px 2px 6px; padding: 6px 10px; border-radius: 6px; background: var(--amber3); color: var(--amber11); font-size: 12px; }
+    .hidden-note button { margin-left: auto; border: 0; background: none; color: var(--blue500); cursor: pointer; font-size: 12px; font-weight: 500; }
+    .lp-foot { padding: 8px 14px; border-top: 1px solid var(--borderSubtle); font-size: 11.5px; color: var(--textLight); display: flex; gap: 12px; align-items: center; }
+    .lp-empty { padding: 40px 16px; text-align: center; color: var(--textMedium); font-size: 13px; }
+    .lp-empty svg { width: 26px; height: 26px; color: var(--textLight); margin-bottom: 6px; }
+
+    .filter-pop { position: fixed; z-index: 1100; width: 290px; background: white; border: 1px solid var(--borderSubtle); border-radius: 8px; box-shadow: var(--shadow-md); padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+    .filter-pop .seg { width: 100%; }
+    .filter-pop .seg button { flex: 1; justify-content: center; font-size: 12px; padding: 4px 8px; }
+    .filter-pop .opts { max-height: 280px; overflow: auto; }
+    .filter-pop label { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 5px; font-size: 13px; cursor: pointer; }
+    .filter-pop label:hover { background: var(--slate3); }
+    .filter-pop .pop-foot { display: flex; align-items: center; border-top: 1px solid var(--slate4); padding-top: 6px; }
+
+    /* ---------- right pane ---------- */
+    .rp { overflow-y: auto; min-height: 0; background: white; position: relative; }
+    .crumbs { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 4px; padding: 7px 20px; background: rgba(255, 255, 255, .94); backdrop-filter: blur(6px); border-bottom: 1px solid var(--slate4); min-height: 42px; }
+    .crumb-back { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px 0 8px; border-radius: var(--pill); border: 1px solid var(--borderSubtle); background: var(--slate2); font-size: 12px; cursor: pointer; color: var(--textDark); margin-left: 4px; max-width: 260px; }
+    .crumb-back:hover { background: var(--slate4); }
+    .crumb-back svg { width: 13px; height: 13px; color: var(--textMedium); }
+    .trail { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--textMedium); min-width: 0; }
+    .trail button { border: 0; background: none; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; color: var(--textMedium); font-size: 12px; padding: 3px 6px; border-radius: 4px; }
+    .trail button:hover { background: var(--slate3); color: var(--textDark); }
+    .trail svg { width: 12px; height: 12px; }
+    .trail strong { color: var(--textDark); font-weight: 600; }
+    .d-body { padding: 18px 24px 36px; }
+    .dh { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 16px; }
+    .dh-ic { width: 48px; height: 48px; border-radius: 12px; background: var(--slate3); color: var(--textMedium); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .dh-ic.w { background: var(--indigo3); color: var(--indigo11); }
+    .dh-ic svg { width: 22px; height: 22px; }
+    .dh-title { font-size: 22px; margin: 0; font-weight: 600; letter-spacing: -.01em; line-height: 1.2; word-break: break-all; }
+    .dh-sub { font-size: 13px; color: var(--textMedium); margin-top: 4px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .dh-now { margin-top: 8px; font-size: 12.5px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; color: var(--textMedium); }
+    .dh-actions { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
+    .wrap { flex-wrap: wrap; }
+    .link-tag { border: 0; background: none; padding: 0; cursor: pointer; font: inherit; max-width: 100%; display: inline-flex; }
+    .link-tag:hover .loc-tag { background: var(--indigo4); color: var(--indigo11); }
+    .cam-link { border: 0; background: none; padding: 0; font: 600 12.5px var(--mono); color: var(--blue500); cursor: pointer; display: inline-flex; align-items: center; gap: 5px; max-width: 100%; }
+    .cam-link:hover { text-decoration: underline; }
+    .cam-link svg { width: 13px; height: 13px; }
+    .callout .grow-p { flex: 1; }
+    .callout .btn { align-self: center; }
+
+    .d-grid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(300px, 1fr); gap: 16px; align-items: start; }
+    .d-grid.wide-side { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
+    .d-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+    .card { border: 1px solid var(--borderSubtle); border-radius: 10px; background: white; min-width: 0; }
+    .card.editing { border-color: var(--indigo6); box-shadow: 0 0 0 3px var(--indigo3); }
+    .card-h { display: flex; align-items: center; gap: 8px; padding: 9px 14px; border-bottom: 1px solid var(--slate4); min-height: 46px; }
+    .card-h h3 { margin: 0; font-size: 13.5px; font-weight: 600; }
+    .card-h > svg { color: var(--textMedium); }
+    .card-b { padding: 14px; }
+    .kv { display: grid; grid-template-columns: 108px minmax(0, 1fr); gap: 9px 12px; margin: 0; padding: 14px; font-size: 13px; }
+    .kv dt { color: var(--textMedium); }
+    .kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+    .kv dd.notes { white-space: pre-wrap; line-height: 1.45; }
+
+    .if { border: 1px solid var(--indigo6); border-radius: 10px; background: white; box-shadow: 0 0 0 3px var(--indigo3); animation: ifin 160ms ease; }
+    .if-head { display: flex; align-items: center; gap: 8px; padding: 9px 12px 9px 14px; border-bottom: 1px solid var(--indigo4); background: var(--indigo2); border-radius: 10px 10px 0 0; color: var(--indigo11); font-size: 13px; }
+    .if-head strong { color: var(--textDark); }
+    .if-sub { color: var(--textMedium); margin-left: 6px; font-size: 12px; }
+    .if-body { padding: 14px; }
+    .card .if-body { padding: 14px; }
+    @keyframes ifin { from { opacity: 0; transform: translateY(-4px); } }
+
+    /* timeline */
+    .tl-new { padding: 12px 12px 0; }
+    .tl { padding: 8px 10px 12px; }
+    .tl-node { position: relative; padding: 10px 12px 10px 36px; border-radius: 8px; }
+    .tl-node::before { content: ''; position: absolute; left: 16px; top: 0; bottom: 0; width: 2px; background: var(--slate5); }
+    .tl-node:first-child::before { top: 18px; }
+    .tl-node:last-child::before { bottom: auto; height: 18px; }
+    .tl-node:only-child::before { display: none; }
+    .tl-dot { position: absolute; left: 10px; top: 13px; width: 14px; height: 14px; border-radius: 50%; border: 3px solid white; box-shadow: 0 0 0 1px var(--slate7); background: var(--slate8); z-index: 1; }
+    .tl-node.current .tl-dot { box-shadow: 0 0 0 1px var(--slate7), 0 0 0 5px rgba(48, 164, 108, .18); }
+    .tl-node.default .tl-dot { background: white; border: 2px dashed var(--slate8); box-shadow: none; }
+    .tl-node.unloc .tl-dot { background: white; border: 2px solid var(--orange9); box-shadow: none; }
+    .tl-node:hover { background: var(--slate2); }
+    .tl-node.editing { padding-right: 0; }
+    .tl-node.editing:hover { background: none; }
+    .tl-top { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 13.5px; }
+    .tl-dates { font-size: 12.5px; color: var(--textDark); margin-top: 3px; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+    .tl-dates svg { width: 12px; height: 12px; color: var(--textLight); }
+    .tl-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; font-size: 12px; color: var(--textMedium); }
+    .tl-desc { font-size: 12px; color: var(--textMedium); margin-top: 5px; line-height: 1.4; }
+    .tl-actions { display: inline-flex; gap: 2px; opacity: 0; transition: opacity 80ms; }
+    .tl-node:hover .tl-actions, .tl-actions:focus-within { opacity: 1; }
+    .mini { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+    .mini svg { width: 12px; height: 12px; }
+    .suggest { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--indigo11); background: var(--indigo3); border: 1px solid var(--indigo6); border-radius: var(--pill); padding: 1px 9px; cursor: pointer; white-space: nowrap; font-family: inherit; height: 24px; }
+    .suggest:hover { background: var(--indigo4); }
+    .suggest svg { width: 12px; height: 12px; }
+    @keyframes flash { 0%, 30% { background: var(--indigo4); } 100% { background: transparent; } }
+    .flash { animation: flash 1.8s ease; }
+
+    .map-legend { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 12px 12px; }
+    .map-legend .x { font-size: 11px; color: var(--textLight); margin-left: 2px; }
+    .map-cap { font-size: 11.5px; color: var(--textMedium); padding: 6px 2px 0; display: flex; gap: 6px; align-items: center; }
+    .cmap { height: 200px; border-radius: 0; border: 0; border-bottom: 1px solid var(--slate4); }
+    .lmap { height: 240px; }
+    .lmap-wrap { margin-bottom: 16px; }
+    .card-empty { padding: 26px 16px; text-align: center; color: var(--textMedium); font-size: 12.5px; }
+    .card-empty svg { width: 24px; height: 24px; color: var(--textLight); display: block; margin: 0 auto 6px; }
+
+    /* location deployments grouped by year */
+    .yr-group { padding: 2px 14px 10px; }
+    .yr-h { display: flex; align-items: center; gap: 10px; margin: 10px 0 8px; }
+    .yr-h .yr { font-weight: 700; font-size: 13px; }
+    .yr-h .line { flex: 1; height: 1px; background: var(--slate5); }
+    .dcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+    .dc { border: 1px solid var(--borderSubtle); border-radius: 8px; padding: 9px 10px 10px 12px; position: relative; transition: border-color .1s, box-shadow .1s; min-width: 0; }
+    .dc:hover { border-color: var(--slate8); box-shadow: var(--shadow-sm); }
+    .dc-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .dc-actions { display: inline-flex; gap: 1px; opacity: 0; transition: opacity 80ms; }
+    .dc:hover .dc-actions, .dc-actions:focus-within { opacity: 1; }
+    .dc-name { font-size: 13px; font-weight: 500; margin-top: 4px; }
+    .dc-meta { font-size: 12px; color: var(--textMedium); margin-top: 4px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .depsform { padding: 12px 12px 4px; }
+    .depsform:empty { display: none; }
+
+    /* overview */
+    .ov-hero { display: flex; align-items: flex-end; gap: 12px; margin-bottom: 16px; }
+    .ov-hero h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
+    .ov-hero p { margin: 4px 0 0; color: var(--textMedium); font-size: 13px; }
+    .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .tile { text-align: left; border: 1px solid var(--borderSubtle); border-radius: 10px; padding: 12px 14px; background: white; cursor: pointer; font: inherit; color: inherit; transition: border-color .1s, box-shadow .1s; }
+    .tile:hover { border-color: var(--slate8); box-shadow: var(--shadow-sm); }
+    .tile .l { font-size: 12.5px; color: var(--textMedium); display: flex; gap: 6px; align-items: center; }
+    .tile .n { font-size: 26px; font-weight: 600; letter-spacing: -.02em; margin-top: 4px; }
+    .tile .s { font-size: 12px; color: var(--textLight); margin-top: 2px; }
+    .tile .s.warn { color: var(--orange11); }
+    .tile.green .n { color: var(--green11); }
+    .qa { display: flex; flex-direction: column; gap: 8px; padding: 12px; }
+    .qa-btn { display: flex; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--borderSubtle); border-radius: 8px; background: white; cursor: pointer; text-align: left; font: inherit; color: inherit; }
+    .qa-btn:hover { background: var(--slate2); border-color: var(--slate8); }
+    .qa-ic { width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: var(--slate3); color: var(--textMedium); flex-shrink: 0; }
+    .qa-btn strong { font-size: 13px; display: block; }
+    .qa-btn span.d { font-size: 12px; color: var(--textMedium); }
+    .attn-gh { display: flex; align-items: center; gap: 8px; padding: 12px 14px 8px; font-size: 13px; }
+    .attn-ic { width: 24px; height: 24px; border-radius: 6px; display: flex; align-items: center; justify-content: center; }
+    .attn-ic.warn { background: var(--orange3); color: var(--orange11); }
+    .attn-ic.muted { background: var(--slate3); color: var(--textMedium); }
+    .attn-ic.info { background: var(--indigo3); color: var(--indigo11); }
+    .attn-row { display: flex; gap: 10px; align-items: center; padding: 8px 14px; border-top: 1px solid var(--slate4); font-size: 13px; }
+    .attn-row:hover { background: var(--slate1); }
+    .attn-more { display: block; width: 100%; border: 0; border-top: 1px solid var(--slate4); background: none; padding: 8px; font-size: 12px; color: var(--blue500); cursor: pointer; }
+    .attn-more:hover { background: var(--slate2); }
+    .attn-group + .attn-group { border-top: 1px solid var(--borderSubtle); }
+    .ovmap { height: 240px; border: 0; border-radius: 0 0 10px 10px; }
+
+    /* create */
+    .create-wrap { max-width: 660px; margin: 0 auto; padding: 22px 24px 40px; }
+    .create-head { display: flex; gap: 14px; align-items: center; margin-bottom: 16px; }
+    .create-head h2 { margin: 0; font-size: 19px; font-weight: 600; }
+    .create-head p { margin: 3px 0 0; color: var(--textMedium); font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div class="app-backdrop">
+    <div class="modal-shell">
+      <header>
+        <div class="hdr-ic"><i data-lucide="camera"></i></div>
+        <div class="grow"><h1>Cameras, Deployments &amp; Locations</h1><div class="sub" id="summary"></div></div>
+        <span class="badge ro-only"><i data-lucide="eye"></i> Read-only access</span>
+        <button class="icon-btn" data-tip="Close"><i data-lucide="x"></i></button>
+      </header>
+      <div class="split">
+        <aside class="lp">
+          <div class="lp-top">
+            <div class="row"><div class="seg" id="tabs"></div><button class="btn primary add-btn" id="addBtn" data-write data-tip="Create…"><i data-lucide="plus"></i></button></div>
+            <div class="search"><i data-lucide="search"></i><input class="input" id="q" autocomplete="off" /><kbd>/</kbd></div>
+            <div class="filters" id="filters"></div>
+            <div class="active-filters" id="activeFilters"></div>
+          </div>
+          <div class="lp-meta" id="listMeta"></div>
+          <div class="lp-list" id="list"></div>
+          <div class="lp-foot"><span><kbd>↑</kbd> <kbd>↓</kbd> navigate</span><span><kbd>/</kbd> search</span><span class="spacer"></span><button class="btn ghost sm" id="homeBtn"><i data-lucide="layout-dashboard"></i>Overview</button></div>
+        </aside>
+        <main class="rp" id="detail"></main>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const { esc, icon, refreshIcons, fmtRange, fmtCount, fmtCoords, fmtDist, fmtDateLong, locTag, camBadges, relTime } = UI;
+    const S = Store;
+    const $ = (sel, root) => (root || document).querySelector(sel);
+
+    UI.protoBar({
+      title: 'Design 3 · Inspector (master / detail, inline editing)',
+      notes: [
+        'A <strong>master / detail inspector</strong>: a compact, searchable list on the left (Cameras ⇄ Locations) and a rich page for the selected entity on the right. Optimized for "find one thing and work on it", in contrast to Design 1\'s scan-everything tree-table.',
+        '<strong>No stacked overlays.</strong> Every create/edit flow (camera details, serial #, deployments, locations, wireless registration, assigning deployments) opens <em>inline</em>, right where the thing it edits lives. Only destructive actions ask for confirmation.',
+        'Cameras get a <strong>vertical deployment timeline</strong> (newest first, dot color = Location, orange ring = needs a location) and a mini map of where they\'ve been. Locations get a satellite map with neighbors faded and their deployments <strong>grouped by year</strong>.',
+        '<strong>Cross-links everywhere</strong> (location tags, camera serials, map pins) with browser-style back/forward breadcrumbs, so you can hop camera → location → another camera and return.',
+        'With nothing selected, an <strong>Overview</strong> shows project stats and a <em>Needs attention</em> queue: unlocated deployments with one-click nearest-location suggestions (or "New location here" from their legacy coordinates), released wireless cameras, and empty locations.',
+        'Keyboard: <kbd>/</kbd> focuses search, <kbd>↑</kbd>/<kbd>↓</kbd> walk the list. The Location filter can match cameras <em>ever deployed at</em> or <em>currently at</em> a site.',
+        'Tradeoff: one entity is visible at a time, so cross-camera comparison and bulk work are weaker than in a table, and the 340px list is tight for long names. Try the Large project data, the read-only role, and Default Project mode.',
+      ],
+    });
+
+    // ------------------------------------------------------------------ state
+    const blankForms = () => ({ serial: false, details: false, depNew: false, depEdit: null, locDetails: false, depsForm: null });
+    const ui = {
+      tab: 'cameras', q: '', locFilter: new Set(), locScope: 'ever', chips: new Set(),
+      sort: { cameras: 'serial', locations: 'name' },
+      sel: null, mode: 'view', modeOpts: {}, f: blankForms(), back: [], fwd: [],
+      flash: null, attnAll: {}, assignSel: new Set(),
+    };
+    const FORM_SECTION = { serial: 'serial', details: 'details', depNew: 'tlnew', depEdit: 'tl', locDetails: 'ldetails', depsForm: 'depsform' };
+    const anyFormOpen = () => ui.mode !== 'view' || Object.values(ui.f).some(Boolean);
+    const isDef = (d) => d.editable === false;
+    const plural = (n, w, p) => `${fmtCount(n)} ${n === 1 ? w : p || w + 's'}`;
+    const exists = (sel) => !sel || (sel.type === 'camera' ? !!S.camera(sel.id) : !!S.location(sel.id));
+    const same = (a, b) => (!a && !b) || (a && b && a.type === b.type && a.id === b.id);
+    const selKey = () => (ui.mode !== 'view' ? `create:${ui.mode}` : ui.sel ? `${ui.sel.type}:${ui.sel.id}` : 'overview');
+    const selLabel = (s) => (!s ? 'Overview' : s.type === 'camera' ? s.id : S.location(s.id)?.name || 'Location');
+    const NOW = Date.parse('2026-12-09T12:00:00-08:00');
+    const yearOf = (iso) => new Date(iso).getFullYear();
+
+    function hl(s) {
+      s = String(s ?? ''); const q = ui.q;
+      const i = q ? s.toLowerCase().indexOf(q.toLowerCase()) : -1;
+      if (i < 0) return esc(s);
+      return `${esc(s.slice(0, i))}<mark>${esc(s.slice(i, i + q.length))}</mark>${esc(s.slice(i + q.length))}`;
+    }
+    function duration(a, b) {
+      if (!a) return '';
+      const months = Math.round(((b ? Date.parse(b) : NOW) - Date.parse(a)) / (30.44 * 864e5));
+      if (months < 1) return '< 1 mo';
+      const y = Math.floor(months / 12), m = months % 12;
+      return [y && `${y} yr`, m && `${m} mo`].filter(Boolean).join(' ');
+    }
+    function locSpan(deps) {
+      if (!deps.length) return '';
+      const dated = deps.filter((d) => d.startDate);
+      const y0 = dated.length ? Math.min(...dated.map((d) => yearOf(d.startDate))) : null;
+      const active = deps.some((d) => !d.endDate);
+      const lastEnd = Math.max(0, ...deps.filter((d) => d.endDate).map((d) => Date.parse(d.endDate)));
+      const y1 = active ? 'now' : lastEnd ? new Date(lastEnd).getFullYear() : null;
+      if (!y0) return active ? 'active now' : '';
+      return y1 && y1 !== y0 ? `${y0}–${y1}` : `${y0}`;
+    }
+    function copyText(t) {
+      const done = () => UI.toast(`Copied ${t}`);
+      const fallback = () => { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e) {} ta.remove(); done(); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, fallback); else fallback();
+    }
+
+    // ------------------------------------------------------------------ filtering + sorting
+    function camPasses(c) {
+      if (ui.chips.has('wireless') && !c.isWireless) return false;
+      if (ui.chips.has('released') && !(c.isWireless && !c.active)) return false;
+      if (ui.locFilter.size) {
+        const deps = S.deployments(c._id);
+        if (ui.locScope === 'current') {
+          const cur = deps[deps.length - 1];
+          if (!ui.locFilter.has(cur && cur.locationId ? cur.locationId : '__none')) return false;
+        } else if (!deps.some((d) => (d.locationId ? ui.locFilter.has(d.locationId) : ui.locFilter.has('__none') && !isDef(d)))) return false;
+      }
+      return S.matchCamera(c, ui.q);
+    }
+    function locPasses(l) {
+      const deps = S.deploymentsAtLocation(l._id);
+      if (ui.chips.has('empty') && deps.length) return false;
+      if (ui.chips.has('activeNow') && !deps.some((d) => !d.endDate)) return false;
+      return !ui.q || S.matchLocation(l, ui.q) || deps.some((d) => S.matchDeployment(d, ui.q));
+    }
+    const CAM_SORTS = {
+      serial: ['Serial (A–Z)', null],
+      recent: ['Recently deployed', (c) => -(Date.parse(S.currentDeployment(c._id)?.startDate || 0) || 0)],
+      images: ['Most images', (c) => -S.imageCount(c._id)],
+      deps: ['Most deployments', (c) => -c.deployments.length],
+    };
+    const LOC_SORTS = {
+      name: ['Name (A–Z)', null],
+      code: ['Site code', (l) => (l.code || '~').toLowerCase()],
+      deps: ['Most deployments', (l) => -S.deploymentsAtLocation(l._id).length],
+      recent: ['Most recent activity', (l) => -Math.max(0, ...S.deploymentsAtLocation(l._id).map((d) => (d.endDate ? Date.parse(d.endDate) : d.startDate ? NOW : 0)))],
+    };
+    const sortBy = (arr, fn) => (fn ? arr.map((x) => [fn(x), x]).sort((a, b) => (a[0] > b[0] ? 1 : a[0] < b[0] ? -1 : 0)).map((p) => p[1]) : arr);
+
+    // ------------------------------------------------------------------ left pane
+    function renderList() {
+      const cams = S.cameras(), locs = S.locations();
+      [...ui.locFilter].forEach((id) => id !== '__none' && !S.location(id) && ui.locFilter.delete(id));
+      const deps = S.allDeployments();
+      $('#summary').textContent = `${S.state.project.name} · ${plural(cams.length, 'camera')} · ${plural(deps.filter((d) => !isDef(d)).length, 'deployment')} · ${plural(locs.length, 'location')}`;
+      $('#tabs').innerHTML = `<button data-tab="cameras" class="${ui.tab === 'cameras' ? 'on' : ''}">${icon('camera', 14)}Cameras <span class="cnt">${cams.length}</span></button><button data-tab="locations" class="${ui.tab === 'locations' ? 'on' : ''}">${icon('map-pin', 14)}Locations <span class="cnt">${locs.length}</span></button>`;
+      $('#q').placeholder = ui.tab === 'cameras' ? 'Search serials, nicknames, deployments…' : 'Search locations, codes, cameras…';
+
+      const chip = (k, ic, label) => `<button class="chip ${ui.chips.has(k) ? 'on' : ''}" data-chip="${k}">${icon(ic)}${label}</button>`;
+      if (ui.tab === 'cameras') {
+        $('#filters').innerHTML = `<button class="chip ${ui.locFilter.size ? 'on' : ''}" id="locFilterBtn">${icon('map-pin')}Location${ui.locFilter.size ? ` · ${ui.locFilter.size}` : ''}${icon('chevron-down')}</button>${chip('wireless', 'radio-tower', 'Wireless')}${chip('released', 'unlink', 'Released')}`;
+        $('#activeFilters').innerHTML = ui.locFilter.size ? `<span class="small light" style="align-self:center">${ui.locScope === 'current' ? 'Currently at' : 'Ever at'}:</span>` + [...ui.locFilter].map((id) => {
+          const l = S.location(id);
+          return `<button class="chip" data-rmloc="${id}">${l ? `<span class="loc-dot" style="background:${l.color}"></span>${esc(l.name)}` : 'No location'} ${icon('x', 11)}</button>`;
+        }).join('') : '';
+      } else {
+        $('#filters').innerHTML = `${chip('empty', 'circle-dashed', 'Empty')}${chip('activeNow', 'activity', 'Active now')}`;
+        $('#activeFilters').innerHTML = '';
+      }
+
+      let items, total, html;
+      if (ui.tab === 'cameras') {
+        total = cams.length;
+        items = sortBy(cams.filter(camPasses), CAM_SORTS[ui.sort.cameras][1]);
+        html = items.map(camItem).join('');
+      } else {
+        total = locs.length;
+        items = sortBy(locs.filter(locPasses), LOC_SORTS[ui.sort.locations][1]);
+        html = items.map(locItem).join('');
+      }
+      const sorts = ui.tab === 'cameras' ? CAM_SORTS : LOC_SORTS;
+      const filtered = items.length !== total;
+      $('#listMeta').innerHTML = `<span>${filtered ? `${items.length} of ${total}` : plural(total, ui.tab === 'cameras' ? 'camera' : 'location')}</span>${filtered ? '<button class="btn ghost sm" data-clear-filters style="height:22px;padding:0 6px">Clear</button>' : ''}<span class="spacer"></span>${icon('arrow-up-down', 12)}<select id="sortSel">${Object.entries(sorts).map(([k, [n]]) => `<option value="${k}" ${ui.sort[ui.tab] === k ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
+
+      const selType = ui.tab === 'cameras' ? 'camera' : 'location';
+      const selHidden = ui.mode === 'view' && ui.sel && ui.sel.type === selType && !items.some((x) => x._id === ui.sel.id);
+      const note = selHidden ? `<div class="hidden-note">${icon('eye-off', 13)}Selected ${selType} is hidden by filters<button data-clear-filters>Clear filters</button></div>` : '';
+      $('#list').innerHTML = note + (html || `<div class="lp-empty">${icon('search-x')}<div>No ${ui.tab} match.</div>${filtered ? '<button class="btn sm" data-clear-filters style="margin-top:10px">Clear search &amp; filters</button>' : ''}</div>`);
+      refreshIcons();
+    }
+
+    function camItem(c) {
+      const deps = S.deployments(c._id);
+      const cur = deps[deps.length - 1];
+      const curLoc = cur && cur.locationId && S.location(cur.locationId);
+      const n = deps.filter((d) => !isDef(d)).length;
+      const on = ui.mode === 'view' && ui.sel && ui.sel.type === 'camera' && ui.sel.id === c._id;
+      const dot = c.isWireless ? `<span class="sdot ${c.active ? 'live' : 'off'}" title="${c.active ? 'Wireless · active' : 'Wireless · released'}"></span>` : '';
+      let why = '';
+      if (ui.q && ![c._id, c.name, c.make, c.model].some((s) => s && s.toLowerCase().includes(ui.q.toLowerCase()))) {
+        const m = deps.find((d) => S.matchDeployment(d, ui.q));
+        if (m) {
+          const ml = m.locationId && S.location(m.locationId);
+          why = `<div class="li-why">${icon('corner-down-right', 11)}<span class="truncate">${hl(S.displayDepName(m))}${ml && !S.displayDepName(m).toLowerCase().includes(ui.q.toLowerCase()) ? ` · ${hl(ml.name)}` : ''}</span></div>`;
+        }
+      }
+      return `<div class="li ${on ? 'on' : ''}" data-item data-type="camera" data-id="${esc(c._id)}">
+        <div class="li-ic ${c.isWireless ? 'w' : ''}">${icon(c.isWireless ? 'radio-tower' : 'camera', 15)}${dot}</div>
+        <div class="grow">
+          <div class="li-l1"><span class="mono li-title truncate">${hl(c._id)}</span>${c.name ? `<span class="li-sub truncate">${hl(c.name)}</span>` : ''}<span class="spacer"></span>${c.isWireless && !c.active ? '<span class="mini-badge">released</span>' : ''}${c.createdVia === 'manual' && S.imageCount(c._id) === 0 ? '<span class="mini-badge">new</span>' : ''}</div>
+          <div class="li-l2">${curLoc ? `<span class="loc-dot" style="background:${curLoc.color}"></span><span class="truncate">${hl(curLoc.name)}</span>` : `<span class="italic light truncate">${n ? 'no location' : 'not deployed yet'}</span>`}<span class="light">·</span><span class="nowrap">${n} dep.</span></div>
+          ${why}
+        </div></div>`;
+    }
+
+    function locItem(l) {
+      const deps = S.deploymentsAtLocation(l._id);
+      const cams = new Set(deps.map((d) => d.cameraId)).size;
+      const on = ui.mode === 'view' && ui.sel && ui.sel.type === 'location' && ui.sel.id === l._id;
+      const active = deps.some((d) => !d.endDate);
+      return `<div class="li ${on ? 'on' : ''}" data-item data-type="location" data-id="${l._id}">
+        <div class="li-ic"><span class="loc-dot" style="background:${l.color};width:12px;height:12px;box-shadow:0 0 0 3px white"></span></div>
+        <div class="grow">
+          <div class="li-l1"><span class="li-title truncate">${hl(l.name)}</span><span class="spacer"></span>${l.code ? `<span class="mono light small nowrap">${hl(l.code)}</span>` : ''}</div>
+          <div class="li-l2">${deps.length ? `<span class="nowrap">${deps.length} dep. · ${cams} cam.</span><span class="light">·</span><span class="nowrap">${locSpan(deps)}</span>${active ? '<span class="live-dot" title="A camera is deployed here now"></span>' : ''}` : '<span class="mini-badge">empty</span>'}</div>
+        </div></div>`;
+    }
+
+    // ------------------------------------------------------------------ navigation
+    async function guard() {
+      if (!anyFormOpen()) return true;
+      return UI.confirm({ title: 'Discard unsaved changes?', message: '<p>A form is open in the detail pane. Leaving will discard anything you haven\'t saved.</p>', confirmLabel: 'Discard', danger: true });
+    }
+    function scrollSelIntoView() { const el = $('#list .li.on'); if (el) el.scrollIntoView({ block: 'nearest' }); }
+    function afterNav(open) {
+      ui.mode = 'view'; ui.f = blankForms();
+      if (open && S.canWrite()) Object.assign(ui.f, open);
+      if (ui.sel) ui.tab = ui.sel.type === 'camera' ? 'cameras' : 'locations';
+      renderList(); renderDetail(); scrollSelIntoView();
+      if (open) setTimeout(() => {
+        const t = open.depEdit ? $('.tl-node.editing') : open.depNew ? $('#d-tlnew') : open.depsForm ? $('#d-depsform') : null;
+        if (t) t.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      }, 60);
+    }
+    async function go(sel, o = {}) {
+      if (same(sel, ui.sel) && ui.mode === 'view' && !o.open) return;
+      if (!o.force && !(await guard())) return;
+      const h = o.history || 'push';
+      if (h === 'push' && !same(sel, ui.sel) && ui.mode === 'view') { ui.back.push(ui.sel); ui.fwd = []; if (ui.back.length > 40) ui.back.shift(); }
+      if (h === 'reset') { ui.back = []; ui.fwd = []; }
+      ui.sel = sel; afterNav(o.open);
+    }
+    async function goBack() {
+      while (ui.back.length && !exists(ui.back[ui.back.length - 1])) ui.back.pop();
+      if (!ui.back.length || !(await guard())) return;
+      ui.fwd.push(ui.sel); ui.sel = ui.back.pop(); afterNav();
+    }
+    async function goFwd() {
+      while (ui.fwd.length && !exists(ui.fwd[ui.fwd.length - 1])) ui.fwd.pop();
+      if (!ui.fwd.length || !(await guard())) return;
+      ui.back.push(ui.sel); ui.sel = ui.fwd.pop(); afterNav();
+    }
+    function replaceSel(newId) {
+      const old = ui.sel.id;
+      const fix = (s) => (s && s.type === 'camera' && s.id === old ? { type: 'camera', id: newId } : s);
+      ui.back = ui.back.map(fix); ui.fwd = ui.fwd.map(fix);
+      ui.sel = { type: 'camera', id: newId }; ui.f = blankForms();
+      renderList(); renderDetail(); scrollSelIntoView();
+    }
+    async function startCreate(kind, opts = {}) {
+      if (!S.canWrite() || !(await guard())) return;
+      ui.mode = kind; ui.modeOpts = opts; ui.f = blankForms();
+      renderList(); renderDetail();
+    }
+    function cancelCreate() { ui.mode = 'view'; ui.modeOpts = {}; renderList(); renderDetail(); scrollSelIntoView(); }
+    function finishCreate(sel, open) {
+      ui.mode = 'view'; ui.modeOpts = {};
+      if (!same(sel, ui.sel)) { ui.back.push(ui.sel); ui.fwd = []; }
+      ui.sel = sel; afterNav(open);
+    }
+
+    // ------------------------------------------------------------------ detail pane (sectioned, so open forms survive Store updates)
+    const maps = {};
+    function killMap(k) {
+      if (!maps[k]) return;
+      const m = maps[k].inst.map; delete maps[k];
+      // Maps.overview schedules invalidateSize/fit after creation, and Leaflet finishes zoom animations on a timer;
+      // either one throws on a removed map. Neuter them on this instance before removing.
+      const noop = function () { return this; };
+      ['invalidateSize', 'fitBounds', 'setView', 'panTo', 'flyTo', '_onZoomTransitionEnd'].forEach((fn) => (m[fn] = noop));
+      m._animatingZoom = false;
+      try { m.remove(); } catch (e) {}
+    }
+    const killAllMaps = () => Object.keys(maps).forEach(killMap);
+    let D = null;
+
+    function renderDetail() {
+      killAllMaps();
+      const el = $('#detail');
+      el.scrollTop = 0;
+      if (ui.mode !== 'view') { D = { key: selKey(), sections: {} }; renderCreate(el); refreshIcons(); return; }
+      if (ui.sel && !exists(ui.sel)) ui.sel = null;
+      if (!ui.sel) {
+        el.innerHTML = `<div class="d-body">
+          <div class="ov-hero"><div class="grow"><h2>${esc(S.state.project.name)}</h2><p>Select a camera or location on the left to inspect and edit it — or start from something that needs attention.</p></div></div>
+          <div id="d-ovstats" class="tiles"></div>
+          <div class="d-grid">
+            <div class="d-col"><section class="card" id="d-ovattn"></section></div>
+            <div class="d-col">
+              <section class="card"><header class="card-h">${icon('zap')}<h3>Quick actions</h3></header>
+                <div class="qa">
+                  <button class="qa-btn" data-a="new-cam" data-write><span class="qa-ic">${icon('camera')}</span><span><strong>New camera</strong><span class="d">Set up a camera before its images arrive</span></span></button>
+                  <button class="qa-btn" data-a="new-wireless" data-write><span class="qa-ic" style="background:var(--indigo3);color:var(--indigo11)">${icon('radio-tower')}</span><span><strong>Register wireless camera</strong><span class="d">Stream a cellular camera's images into this project</span></span></button>
+                  <button class="qa-btn" data-a="new-loc" data-write><span class="qa-ic" style="background:var(--green3);color:var(--green11)">${icon('map-pinned')}</span><span><strong>New location</strong><span class="d">A site that can host deployments over many years</span></span></button>
+                  <div class="ro-only callout info" style="margin:0">${icon('eye')}<p>You have read-only access to this project. Ask a Project Manager to make changes.</p></div>
+                </div></section>
+              <section class="card"><header class="card-h">${icon('map')}<h3>Project map</h3><span class="spacer"></span><span class="small light">click a pin to open</span></header><div id="d-ovmap"></div></section>
+            </div>
+          </div></div>`;
+        D = { key: selKey(), sections: { ovstats: paintStats, ovattn: paintAttn, ovmap: paintOvMap }, locked: () => false };
+      } else if (ui.sel.type === 'camera') {
+        el.innerHTML = `<div id="d-crumbs"></div><div class="d-body">
+          <div id="d-chdr"></div><div id="d-serial"></div>
+          <div class="d-grid">
+            <div class="d-col"><section class="card"><header class="card-h" id="d-tlhead"></header><div id="d-tlnew"></div><div id="d-tl"></div></section></div>
+            <div class="d-col"><section class="card" id="d-details"></section>
+              <section class="card"><header class="card-h">${icon('map')}<h3>Where it's been</h3></header><div id="d-cmap"></div></section></div>
+          </div></div>`;
+        D = {
+          key: selKey(),
+          sections: { crumbs: paintCrumbs, chdr: paintCamHdr, serial: paintSerial, details: paintCamDetails, tlhead: paintTlHead, tlnew: paintTlNew, tl: paintTimeline, cmap: paintCamMap },
+          locked: (n) => (n === 'serial' && ui.f.serial) || (n === 'details' && ui.f.details) || (n === 'tlnew' && ui.f.depNew) || (n === 'tl' && !!ui.f.depEdit),
+        };
+      } else {
+        el.innerHTML = `<div id="d-crumbs"></div><div class="d-body">
+          <div id="d-lhdr"></div><div id="d-lmap" class="lmap-wrap"></div>
+          <div class="d-grid">
+            <div class="d-col"><section class="card"><header class="card-h" id="d-ldepsh"></header><div id="d-depsform" class="depsform"></div><div id="d-ldeps"></div></section></div>
+            <div class="d-col"><section class="card" id="d-ldetails"></section></div>
+          </div></div>`;
+        D = {
+          key: selKey(),
+          sections: { crumbs: paintCrumbs, lhdr: paintLocHdr, lmap: paintLocMap, ldepsh: paintLocDepsHead, depsform: paintDepsForm, ldeps: paintLocDeps, ldetails: paintLocDetails },
+          locked: (n) => (n === 'ldetails' && ui.f.locDetails) || (n === 'depsform' && !!ui.f.depsForm),
+        };
+      }
+      Object.keys(D.sections).forEach(paint);
+      refreshIcons();
+    }
+    function paint(name) {
+      if (!D || D.key !== selKey() || !D.sections[name]) return;
+      if (ui.sel && !exists(ui.sel)) return;
+      const el = document.getElementById(`d-${name}`);
+      if (el) D.sections[name](el);
+    }
+    function refreshDetail() {
+      if (!D || ui.mode !== 'view') return;
+      Object.keys(D.sections).forEach((n) => { if (!D.locked(n)) paint(n); });
+      refreshIcons();
+    }
+    function openForm(name, val = true) {
+      if (!S.canWrite()) return;
+      if (name === 'depsForm') ui.assignSel = new Set();
+      ui.f[name] = val; paint(FORM_SECTION[name]); refreshIcons();
+      setTimeout(() => {
+        const t = name === 'depEdit' ? $('.tl-node.editing') : document.getElementById(`d-${FORM_SECTION[name]}`);
+        if (t) t.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }, 40);
+    }
+    function closeForm(name) {
+      ui.f[name] = name === 'depEdit' || name === 'depsForm' ? null : false;
+      paint(FORM_SECTION[name]); refreshIcons();
+    }
+    const formCard = (title, ic, formName, sub = '') => `<div class="if"><div class="if-head">${icon(ic, 15)}<span class="grow truncate"><strong>${title}</strong>${sub ? `<span class="if-sub">${sub}</span>` : ''}</span><button class="icon-btn sm" data-a="close-form" data-form="${formName}" data-tip="Cancel">${icon('x', 14)}</button></div><div class="if-body"></div></div>`;
+
+    function paintCrumbs(el) {
+      while (ui.back.length && !exists(ui.back[ui.back.length - 1])) ui.back.pop();
+      while (ui.fwd.length && !exists(ui.fwd[ui.fwd.length - 1])) ui.fwd.pop();
+      const prev = ui.back[ui.back.length - 1];
+      el.innerHTML = `<div class="crumbs">
+        <button class="icon-btn sm" data-a="back" ${ui.back.length ? '' : 'disabled'} data-tip="Back">${icon('arrow-left', 15)}</button>
+        <button class="icon-btn sm" data-a="fwd" ${ui.fwd.length ? '' : 'disabled'} data-tip="Forward">${icon('arrow-right', 15)}</button>
+        ${ui.back.length ? `<button class="crumb-back" data-a="back">${icon(!prev ? 'layout-dashboard' : prev.type === 'camera' ? 'camera' : 'map-pin')}<span class="truncate ${prev && prev.type === 'camera' ? 'mono' : ''}">Back to ${esc(selLabel(prev))}</span></button>` : ''}
+        <span class="spacer"></span>
+        <nav class="trail"><button data-a="home">${icon('layout-dashboard')}Overview</button>${icon('chevron-right')}<button data-a="tab" data-tab="${ui.sel.type === 'camera' ? 'cameras' : 'locations'}">${ui.sel.type === 'camera' ? 'Cameras' : 'Locations'}</button>${icon('chevron-right')}<strong class="truncate ${ui.sel.type === 'camera' ? 'mono' : ''}">${esc(selLabel(ui.sel))}</strong></nav>
+      </div>`;
+    }
+
+    // ---------- camera ----------
+    function paintCamHdr(el) {
+      const c = S.camera(ui.sel.id);
+      const deps = S.deployments(c._id), cur = deps[deps.length - 1];
+      const curLoc = cur && cur.locationId && S.location(cur.locationId);
+      const makeModel = [c.make, c.model].filter(Boolean).join(' ') || 'Unknown make';
+      const imgs = S.imageCount(c._id);
+      el.innerHTML = `<div class="dh">
+          <div class="dh-ic ${c.isWireless ? 'w' : ''}">${icon(c.isWireless ? 'radio-tower' : 'camera')}</div>
+          <div class="grow">
+            <div class="row wrap" style="gap:6px"><h2 class="dh-title mono">${esc(c._id)}</h2><button class="icon-btn sm" data-a="copy" data-text="${esc(c._id)}" data-tip="Copy serial number">${icon('copy', 13)}</button>${camBadges(c)}</div>
+            <div class="dh-sub">${c.name ? `<strong style="color:var(--textDark)">${esc(c.name)}</strong><span class="light">·</span>` : ''}<span>${esc(makeModel)}</span><span class="light">·</span><span>${plural(imgs, 'image')}</span>${c.isWireless ? `<span class="light">·</span><span>last image ${relTime(c.lastImageAt)}</span>` : ''}</div>
+            <div class="dh-now">${curLoc
+              ? `${icon('map-pin', 13)}Now at <button class="link-tag" data-a="goto-loc" data-id="${curLoc._id}">${locTag(curLoc)}</button>${cur.startDate ? `since ${fmtDateLong(cur.startDate)}` : ''}`
+              : cur && !isDef(cur) ? `${icon('map-pin-off', 13)}Current deployment <strong style="color:var(--textDark)">${esc(cur.name)}</strong> has no location` : `${icon('map-pin-off', 13)}<span class="italic">Not deployed yet</span>`}</div>
+          </div>
+          <div class="dh-actions">
+            <button class="btn" data-a="view-images" data-label="${esc(c._id)}">${icon('images')}Images</button>
+            <button class="btn primary" data-a="add-dep" data-write>${icon('map-pin-plus')}Add deployment</button>
+            <button class="icon-btn" data-a="cam-menu" data-tip="More actions">${icon('ellipsis')}</button>
+          </div>
+        </div>
+        ${c.isWireless && !c.active ? `<div class="callout warn">${icon('unlink')}<p class="grow-p"><strong>Released from this project.</strong> New images from this camera are no longer ingested into ${esc(S.state.project.name)}. Existing images and deployments are kept.</p><button class="btn sm" data-a="reregister" data-cam="${esc(c._id)}" data-write>${icon('link', 13)}Re-register</button></div>` : ''}
+        ${c.createdVia === 'manual' && imgs === 0 ? `<div class="callout info">${icon('info')}<p class="grow-p">Created manually — no images yet. Uploaded images whose EXIF serial is <span class="mono">${esc(c._id)}</span> will be matched to this camera and sorted into its deployments.</p></div>` : ''}`;
+    }
+    function paintSerial(el) {
+      if (!ui.f.serial) { el.innerHTML = ''; return; }
+      el.innerHTML = `<div style="margin-bottom:16px">${formCard('Edit serial number', 'id-card', 'serial', `<span class="mono">${esc(ui.sel.id)}</span>`)}</div>`;
+      Forms.serial($('.if-body', el), {
+        cameraId: ui.sel.id,
+        onCancel: () => closeForm('serial'),
+        onDone: (r) => { ui.f.serial = false; if (r.cameraId && r.cameraId !== ui.sel.id) return replaceSel(r.cameraId); paint('serial'); },
+      });
+    }
+    function paintCamDetails(el) {
+      const c = S.camera(ui.sel.id);
+      el.classList.toggle('editing', !!ui.f.details);
+      el.closest('.d-grid').classList.toggle('wide-side', !!ui.f.details);
+      if (ui.f.details) {
+        el.innerHTML = `<header class="card-h">${icon('pencil')}<h3>Edit camera details</h3><span class="spacer"></span><button class="icon-btn sm" data-a="close-form" data-form="details" data-tip="Cancel">${icon('x', 14)}</button></header><div class="if-body"></div>`;
+        Forms.camera($('.if-body', el), {
+          cameraId: c._id,
+          onCancel: () => closeForm('details'),
+          onDone: (r) => { ui.f.details = false; if (r && r.cameraId && r.cameraId !== ui.sel.id) return replaceSel(r.cameraId); paint('details'); refreshIcons(); },
+        });
+        return;
+      }
+      const via = { upload: 'Image upload', manual: 'Created manually', wireless: 'Wireless registration' }[c.createdVia] || '—';
+      el.innerHTML = `<header class="card-h">${icon('info')}<h3>Details</h3><span class="spacer"></span><button class="btn ghost sm" data-a="edit-details" data-write>${icon('pencil', 13)}Edit</button></header>
+        <dl class="kv">
+          <dt>Serial number</dt><dd class="row" style="gap:6px"><span class="mono">${esc(c._id)}</span>${c.isWireless ? `<span data-tip="Wireless serials are managed by the registration and can't be edited" class="light">${icon('lock', 12)}</span>` : ''}</dd>
+          <dt>Nickname</dt><dd>${c.name ? esc(c.name) : '<span class="light">—</span>'}</dd>
+          <dt>Make</dt><dd>${c.make ? esc(c.make) : '<span class="light">—</span>'}</dd>
+          <dt>Model</dt><dd>${c.model ? esc(c.model) : '<span class="light">—</span>'}</dd>
+          <dt>Source</dt><dd>${via}</dd>
+          ${c.isWireless ? `<dt>Registration</dt><dd>${c.active ? `<span class="row" style="gap:6px"><span class="live-dot"></span>Active · last image ${relTime(c.lastImageAt)}</span>` : 'Released'}</dd>` : ''}
+          <dt>Notes</dt><dd class="notes">${c.notes ? esc(c.notes) : '<span class="light">—</span>'}</dd>
+        </dl>`;
+    }
+    function paintTlHead(el) {
+      const n = S.deployments(ui.sel.id).length;
+      el.innerHTML = `${icon('history')}<h3>Deployment history</h3><span class="count-pill">${n}</span><span class="small light">newest first</span><span class="spacer"></span><button class="btn sm" data-a="add-dep" data-write>${icon('plus', 13)}Add</button>`;
+    }
+    function paintTlNew(el) {
+      if (!ui.f.depNew) { el.innerHTML = ''; el.className = ''; return; }
+      el.className = 'tl-new';
+      el.innerHTML = formCard('New deployment', 'map-pin-plus', 'depNew', `for <span class="mono">${esc(ui.sel.id)}</span>`);
+      Forms.deployment($('.if-body', el), {
+        cameraId: ui.sel.id,
+        onCancel: () => closeForm('depNew'),
+        onDone: (r) => { ui.flash = r.depId; ui.f.depNew = false; paint('tlnew'); if (!ui.f.depEdit) paint('tl'); refreshIcons(); },
+      });
+    }
+    function paintTimeline(el) {
+      const camId = ui.sel.id;
+      const deps = S.deployments(camId).slice().reverse();
+      el.innerHTML = `<div class="tl">${deps.map((d, i) => tlNode(d, i === 0)).join('')}</div>`;
+      ui.flash = null;
+      if (ui.f.depEdit) {
+        const host = $('[data-edit-host]', el);
+        if (!host) { ui.f.depEdit = null; return; }
+        Forms.deployment(host, {
+          cameraId: camId, depId: ui.f.depEdit,
+          onCancel: () => closeForm('depEdit'),
+          onDone: (r) => { ui.flash = r.depId; closeForm('depEdit'); },
+        });
+      }
+    }
+    function tlNode(d, isCurrent) {
+      const l = d.locationId && S.location(d.locationId);
+      const def = isDef(d);
+      const cls = ['tl-node', def && 'default', !l && !def && 'unloc', isCurrent && 'current', ui.flash === d._id && 'flash'].filter(Boolean).join(' ');
+      const dot = `<span class="tl-dot" style="${l ? `background:${l.color}` : ''}"></span>`;
+      if (ui.f.depEdit === d._id) {
+        return `<div class="${cls} editing">${dot}${formCard(def ? 'Default deployment' : 'Edit deployment', def ? 'map-pin-plus' : 'pencil', 'depEdit', def ? 'assign a location' : esc(d.name))}</div>`.replace('<div class="if-body"></div>', '<div class="if-body" data-edit-host></div>');
+      }
+      let locHtml;
+      if (l) locHtml = `<button class="link-tag" data-a="goto-loc" data-id="${l._id}" data-tip="Open location">${locTag(l)}</button>`;
+      else if (def) locHtml = '<span class="loc-tag none">No location</span>';
+      else {
+        const sug = S.suggestLocations(S.effectiveCoords(d), 400)[0];
+        locHtml = `<span class="badge warn">${icon('map-pin-off', 11)}no location</span>${sug && S.canWrite() ? `<button class="suggest" data-a="quick-assign" data-dep="${d._id}" data-loc="${sug.location._id}" data-tip="Nearest location to this deployment's coordinates">${icon('sparkles')}Assign to ${esc(sug.location.name)} · ${fmtDist(sug.distance)}</button>` : ''}`;
+      }
+      const dur = duration(d.startDate, d.endDate);
+      return `<div class="${cls}" data-dep="${d._id}">${dot}
+        <div class="tl-top">
+          <strong class="truncate">${def ? 'Default deployment' : esc(d.name)}</strong>
+          ${def ? `<span class="light" data-tip="Holds images taken before the camera's first dated deployment. Its name and dates are locked, but you can assign a Location.">${icon('info', 13)}</span>` : ''}
+          ${isCurrent ? '<span class="badge active">current</span>' : ''}
+          <span class="spacer"></span>
+          <span class="tl-actions">
+            <button class="icon-btn sm" data-a="edit-dep" data-dep="${d._id}" data-tip="${def ? 'Assign location' : 'Edit deployment'}" data-write>${icon(def ? 'map-pin-plus' : 'pencil', 14)}</button>
+            <button class="icon-btn sm" data-a="del-dep" data-dep="${d._id}" data-tip="${def ? 'Default deployments can\'t be deleted' : 'Delete deployment'}" ${def ? 'disabled' : ''} data-write>${icon('trash-2', 14)}</button>
+          </span>
+        </div>
+        <div class="tl-dates">${icon('calendar')}${fmtRange(d.startDate, d.endDate, true)}${dur ? `<span class="light">· ${dur}</span>` : ''}</div>
+        <div class="tl-meta">${locHtml}${d.location ? `<span class="mini" data-tip="Deployment-specific coordinates: ${fmtCoords(d.location)}">${icon('crosshair')}custom coords</span>` : ''}<span class="mini">${icon('image')}${fmtCount(d.imageCount)}</span></div>
+        ${d.description ? `<div class="tl-desc">${esc(d.description)}</div>` : ''}
+      </div>`;
+    }
+    function paintCamMap(el) {
+      const c = S.camera(ui.sel.id);
+      const deps = S.deployments(c._id);
+      const counts = {};
+      deps.forEach((d) => d.locationId && (counts[d.locationId] = (counts[d.locationId] || 0) + 1));
+      const locs = Object.keys(counts).map((id) => S.location(id)).filter(Boolean);
+      const cur = S.currentLocation(c._id);
+      const extras = deps.filter((d) => d.location).map((d) => {
+        const l = d.locationId && S.location(d.locationId);
+        return { lat: d.location.lat, lng: d.location.lng, color: l ? l.color : '#f76808', tooltip: `${S.displayDepName(d)} · ${l ? 'custom coords' : 'no location yet'}` };
+      });
+      const sig = JSON.stringify([locs.map((l) => [l._id, l.lat, l.lng, l.color, l.name, counts[l._id]]), cur && cur._id, extras]);
+      if (maps.cmap && maps.cmap.sig === sig && el.contains(maps.cmap.box)) return;
+      killMap('cmap');
+      if (!locs.length && !extras.length) { el.innerHTML = `<div class="card-empty">${icon('map-pin-off')}No deployment locations recorded yet.</div>`; return; }
+      el.innerHTML = `<div class="map cmap"></div><div class="map-legend">${locs.map((l) => `<button class="link-tag" data-a="goto-loc" data-id="${l._id}">${locTag(l)}</button>${counts[l._id] > 1 ? `<span class="x">×${counts[l._id]}</span>` : ''}`).join('')}${extras.some((e) => e.color === '#f76808') ? `<span class="mini small muted">${icon('circle-dashed')}unlocated coords</span>` : ''}</div>`;
+      const box = $('.map', el);
+      const inst = Maps.overview(box, { locations: locs, selectedId: cur && cur._id, showLabels: locs.length <= 3, extraPoints: extras, onSelect: (id) => go({ type: 'location', id }) });
+      if (!locs.length) setTimeout(() => { try { inst.map.fitBounds(extras.map((e) => [e.lat, e.lng]), { padding: [30, 30], maxZoom: 15 }); } catch (e) {} }, 120);
+      maps.cmap = { inst, sig, box };
+    }
+
+    // ---------- location ----------
+    function paintLocHdr(el) {
+      const l = S.location(ui.sel.id);
+      const deps = S.deploymentsAtLocation(l._id);
+      const cams = S.camerasAtLocation(l._id);
+      const active = deps.filter((d) => !d.endDate);
+      const coords = fmtCoords(l);
+      el.innerHTML = `<div class="dh">
+          <div class="dh-ic" style="background:${l.color}22"><span class="loc-dot" style="background:${l.color};width:18px;height:18px;box-shadow:0 0 0 3px white"></span></div>
+          <div class="grow">
+            <div class="row wrap" style="gap:8px"><h2 class="dh-title">${esc(l.name)}</h2>${l.code ? `<span class="badge mono">${esc(l.code)}</span>` : ''}${active.length ? '<span class="badge active">active now</span>' : ''}</div>
+            <div class="dh-sub"><span class="mono">${coords}</span><button class="icon-btn sm" data-a="copy" data-text="${coords}" data-tip="Copy coordinates">${icon('copy', 13)}</button>${l.elevation != null ? `<span class="light">·</span><span>${icon('mountain', 12)} ${fmtCount(l.elevation)} m</span>` : ''}${l.uncertainty != null ? `<span class="light">·</span><span>±${l.uncertainty} m</span>` : ''}<span class="light">·</span><span>${esc(l.timezone || '')}</span></div>
+            <div class="dh-now">${deps.length ? `${plural(deps.length, 'deployment')} · ${plural(cams.length, 'camera')} · ${locSpan(deps)} · ${plural(deps.reduce((s, d) => s + d.imageCount, 0), 'image')}` : '<span class="italic">No deployments yet</span>'}
+              ${active.map((d) => `<span class="light">·</span>now: <button class="cam-link" data-a="goto-cam" data-id="${esc(d.cameraId)}">${icon('camera')}${esc(d.cameraId)}</button>`).join('')}</div>
+          </div>
+          <div class="dh-actions">
+            <button class="btn" data-a="view-images" data-label="${esc(l.name)}">${icon('images')}Images</button>
+            <button class="btn" data-a="edit-loc" data-write>${icon('pencil')}Edit</button>
+            <button class="icon-btn" data-a="loc-menu" data-tip="More actions">${icon('ellipsis')}</button>
+          </div>
+        </div>`;
+    }
+    function paintLocMap(el) {
+      const l = S.location(ui.sel.id);
+      const neighbors = S.locations().filter((x) => x._id !== l._id && S.distanceM(l, x) < 1200);
+      const extras = S.deploymentsAtLocation(l._id).filter((d) => d.location).map((d) => ({ lat: d.location.lat, lng: d.location.lng, color: l.color, tooltip: `${d.cameraId} · ${S.displayDepName(d)} — ${fmtDist(S.distanceM(l, d.location))} from reference point` }));
+      const sig = JSON.stringify([l.lat, l.lng, l.color, l.name, neighbors.map((n) => [n._id, n.lat, n.lng, n.name]), extras]);
+      if (maps.lmap && maps.lmap.sig === sig && el.contains(maps.lmap.box)) return;
+      killMap('lmap');
+      el.innerHTML = `<div class="map lmap"></div><div class="map-cap">${icon('satellite', 12)}${neighbors.length ? `${plural(neighbors.length, 'nearby location')} shown faded (click to open)` : 'No other locations within 1.2 km'}${extras.length ? ` · ${icon('circle-dashed', 12)} dashed rings = deployment-specific coordinates` : ''}</div>`;
+      const box = $('.map', el);
+      const inst = Maps.overview(box, {
+        locations: [l, ...neighbors], selectedId: l._id, satellite: true, showLabels: false, extraPoints: extras,
+        colorFn: (x) => (x._id === l._id ? l.color : '#d7dbdf'),
+        onSelect: (id) => id !== l._id && go({ type: 'location', id }),
+      });
+      maps.lmap = { inst, sig, box };
+    }
+    function paintLocDepsHead(el) {
+      const n = S.deploymentsAtLocation(ui.sel.id).length;
+      el.innerHTML = `${icon('layers')}<h3>Deployments here</h3><span class="count-pill">${n}</span><span class="spacer"></span><button class="btn sm" data-a="assign-open" data-write>${icon('link', 13)}Assign existing</button><button class="btn sm primary" data-a="dep-here" data-write>${icon('plus', 13)}New deployment here</button>`;
+    }
+    function paintDepsForm(el) {
+      const l = S.location(ui.sel.id);
+      if (!ui.f.depsForm) { el.innerHTML = ''; return; }
+      if (ui.f.depsForm === 'new') {
+        el.innerHTML = formCard('New deployment here', 'map-pin-plus', 'depsForm', `at ${esc(l.name)}`);
+        Forms.deployment($('.if-body', el), {
+          locationId: l._id,
+          onCancel: () => closeForm('depsForm'),
+          onDone: (r) => { ui.flash = r.depId; closeForm('depsForm'); paint('ldeps'); refreshIcons(); },
+        });
+        return;
+      }
+      el.innerHTML = formCard('Assign existing deployments', 'link', 'depsForm', `to ${esc(l.name)}`);
+      const body = $('.if-body', el);
+      body.innerHTML = `<div class="callout info">${icon('info')}<p>Nearby and unassigned deployments are suggested first. Assigning moves a deployment from its current location.</p></div><div data-picker></div><div class="form-actions"><span class="small muted" data-cnt>Nothing selected</span><span class="spacer"></span><button type="button" class="btn" data-a="close-form" data-form="depsForm">Cancel</button><button type="button" class="btn primary" data-a="do-assign" disabled>Assign</button></div>`;
+      const sync = () => {
+        const n = ui.assignSel.size, b = $('[data-a=do-assign]', body);
+        b.disabled = !n; b.textContent = n ? `Assign ${n}` : 'Assign';
+        $('[data-cnt]', body).textContent = n ? `${n} selected` : 'Nothing selected';
+      };
+      Forms.assignPicker($('[data-picker]', body), { locationId: l._id, selected: ui.assignSel, onChange: sync });
+      sync();
+    }
+    function paintLocDeps(el) {
+      const l = S.location(ui.sel.id);
+      const deps = S.deploymentsAtLocation(l._id).slice().sort((a, b) => (b.startDate ? Date.parse(b.startDate) : -1) - (a.startDate ? Date.parse(a.startDate) : -1));
+      if (!deps.length) {
+        el.innerHTML = `<div class="card-empty">${icon('inbox')}<div>No deployments at this location yet.</div><div class="row" style="justify-content:center;margin-top:10px" data-write><button class="btn sm" data-a="assign-open">${icon('link', 13)}Assign existing</button><button class="btn sm primary" data-a="dep-here">${icon('plus', 13)}New deployment here</button></div></div>`;
+        ui.flash = null; return;
+      }
+      const groups = [];
+      deps.forEach((d) => {
+        const k = d.startDate ? String(yearOf(d.startDate)) : 'Undated';
+        let g = groups.find((x) => x.k === k); if (!g) groups.push((g = { k, deps: [] }));
+        g.deps.push(d);
+      });
+      el.innerHTML = groups.map((g) => `<div class="yr-group">
+          <div class="yr-h"><span class="yr">${g.k === 'Undated' ? 'Default deployments' : g.k}</span><span class="small light">${plural(g.deps.length, 'deployment')} · ${plural(g.deps.reduce((s, d) => s + d.imageCount, 0), 'image')}</span><span class="line"></span></div>
+          <div class="dcards">${g.deps.map((d) => {
+            const c = S.camera(d.cameraId);
+            return `<div class="dc ${ui.flash === d._id ? 'flash' : ''}">
+              <div class="dc-top"><button class="cam-link" style="min-width:0" data-a="goto-cam" data-id="${esc(d.cameraId)}" title="Open camera">${icon(c && c.isWireless ? 'radio-tower' : 'camera')}<span class="truncate">${esc(d.cameraId)}</span></button>${!d.endDate ? '<span class="badge active">current</span>' : ''}<span class="spacer"></span>
+                <span class="dc-actions" data-write>
+                  <button class="icon-btn sm" data-a="edit-dep-at-cam" data-cam="${esc(d.cameraId)}" data-dep="${d._id}" data-tip="Edit in camera timeline">${icon('pencil', 13)}</button>
+                  <button class="icon-btn sm" data-a="unassign" data-dep="${d._id}" data-tip="Remove from this location">${icon('unlink', 13)}</button>
+                </span></div>
+              <div class="dc-name truncate">${isDef(d) ? '<span class="italic muted">Default deployment</span>' : esc(d.name)}</div>
+              <div class="dc-meta"><span>${fmtRange(d.startDate, d.endDate, true)}</span></div>
+              <div class="dc-meta"><span class="mini">${icon('image')}${fmtCount(d.imageCount)}</span>${d.location ? `<span class="mini" data-tip="${fmtCoords(d.location)} · ${fmtDist(S.distanceM(l, d.location))} from reference point">${icon('crosshair')}custom coords</span>` : ''}${c && c.name ? `<span class="truncate light">${esc(c.name)}</span>` : ''}</div>
+            </div>`;
+          }).join('')}</div></div>`).join('');
+      ui.flash = null;
+    }
+    function paintLocDetails(el) {
+      const l = S.location(ui.sel.id);
+      el.classList.toggle('editing', !!ui.f.locDetails);
+      el.closest('.d-grid').classList.toggle('wide-side', !!ui.f.locDetails);
+      if (ui.f.locDetails) {
+        el.innerHTML = `<header class="card-h">${icon('pencil')}<h3>Edit location</h3><span class="spacer"></span><button class="icon-btn sm" data-a="close-form" data-form="locDetails" data-tip="Cancel">${icon('x', 14)}</button></header><div class="if-body"></div>`;
+        Forms.location($('.if-body', el), {
+          locationId: l._id, assignments: false,
+          onCancel: () => closeForm('locDetails'),
+          onDone: (r) => { if (r && r.deleted) return; closeForm('locDetails'); },
+        });
+        return;
+      }
+      el.innerHTML = `<header class="card-h">${icon('info')}<h3>Details</h3><span class="spacer"></span><button class="btn ghost sm" data-a="edit-loc" data-write>${icon('pencil', 13)}Edit</button></header>
+        <dl class="kv">
+          <dt>Name</dt><dd>${esc(l.name)}</dd>
+          <dt>Site code</dt><dd>${l.code ? `<span class="mono">${esc(l.code)}</span>` : '<span class="light">—</span>'}</dd>
+          <dt>Coordinates</dt><dd class="mono">${fmtCoords(l)}</dd>
+          <dt>Elevation</dt><dd>${l.elevation != null ? `${fmtCount(l.elevation)} m` : '<span class="light">—</span>'}</dd>
+          <dt>Uncertainty</dt><dd>${l.uncertainty != null ? `±${l.uncertainty} m` : '<span class="light">—</span>'}</dd>
+          <dt>Timezone</dt><dd>${esc(l.timezone || '—')}</dd>
+          <dt>Notes</dt><dd class="notes">${l.notes ? esc(l.notes) : '<span class="light">—</span>'}</dd>
+        </dl>`;
+    }
+
+    // ---------- overview ----------
+    function paintStats(el) {
+      const cams = S.cameras(), deps = S.allDeployments().filter((d) => !isDef(d)), locs = S.locations();
+      const w = cams.filter((c) => c.isWireless), act = w.filter((c) => c.active).length;
+      const unloc = deps.filter((d) => !d.locationId).length;
+      const empty = locs.filter((l) => !S.deploymentsAtLocation(l._id).length).length;
+      const tile = (k, ic, label, n, sub, cls = '', subCls = '') => `<button class="tile ${cls}" data-a="tile" data-k="${k}"><div class="l">${icon(ic, 14)}${label}</div><div class="n">${fmtCount(n)}</div><div class="s ${subCls}">${sub}</div></button>`;
+      el.innerHTML = tile('cameras', 'camera', 'Cameras', cams.length, `${w.length} wireless · ${cams.length - w.length} standard`)
+        + tile('wireless', 'radio-tower', 'Active wireless', act, `${w.length - act} released`, 'green')
+        + tile('deployments', 'calendar-range', 'Deployments', deps.length, unloc ? `${unloc} without a location` : 'all have a location', '', unloc ? 'warn' : '')
+        + tile('locations', 'map-pinned', 'Locations', locs.length, `${empty} empty`);
+    }
+    function paintAttn(el) {
+      const unloc = S.allDeployments().filter((d) => !d.locationId && !isDef(d)).sort((a, b) => Date.parse(b.startDate) - Date.parse(a.startDate));
+      const released = S.cameras().filter((c) => c.isWireless && !c.active);
+      const empties = S.locations().filter((l) => !S.deploymentsAtLocation(l._id).length);
+      const total = unloc.length + released.length + empties.length;
+      const group = (key, title, ic, tone, rows, rowFn, hint = '') => {
+        if (!rows.length) return '';
+        const all = ui.attnAll[key], shown = all ? rows : rows.slice(0, 5);
+        return `<div class="attn-group"><div class="attn-gh"><span class="attn-ic ${tone}">${icon(ic, 14)}</span><strong>${title}</strong><span class="count-pill">${rows.length}</span><span class="spacer"></span><span class="small light">${hint}</span></div>${shown.map(rowFn).join('')}${rows.length > 5 ? `<button class="attn-more" data-a="attn-more" data-k="${key}">${all ? 'Show fewer' : `Show all ${rows.length}`}</button>` : ''}</div>`;
+      };
+      const unlocRow = (d) => {
+        const c = S.effectiveCoords(d), sug = c && S.suggestLocations(c, 400)[0];
+        const act = sug
+          ? `<button class="suggest" data-a="quick-assign" data-dep="${d._id}" data-loc="${sug.location._id}" data-write data-tip="Nearest location to this deployment's coordinates">${icon('sparkles')}${esc(sug.location.name)} · ${fmtDist(sug.distance)}</button>`
+          : c ? `<button class="btn sm" data-a="new-loc-from" data-dep="${d._id}" data-write>${icon('map-pin-plus', 13)}New location here</button>`
+            : `<button class="btn sm" data-a="set-loc" data-cam="${esc(d.cameraId)}" data-dep="${d._id}" data-write>Set location</button>`;
+        return `<div class="attn-row"><div class="grow"><div class="truncate"><strong>${esc(d.name)}</strong></div><div class="small muted row" style="gap:6px;margin-top:2px"><button class="cam-link" data-a="goto-cam" data-id="${esc(d.cameraId)}">${icon('camera')}${esc(d.cameraId)}</button><span class="truncate">${fmtRange(d.startDate, d.endDate)}</span></div></div>${act}</div>`;
+      };
+      const relRow = (c) => `<div class="attn-row"><div class="grow"><button class="cam-link" data-a="goto-cam" data-id="${esc(c._id)}">${icon('radio-tower')}${esc(c._id)}</button><div class="small muted">${c.name ? `${esc(c.name)} · ` : ''}${esc(c.make)} · last image ${relTime(c.lastImageAt)}</div></div><button class="btn sm" data-a="reregister" data-cam="${esc(c._id)}" data-write>${icon('link', 13)}Re-register</button></div>`;
+      const emptyRow = (l) => `<div class="attn-row"><div class="grow"><button class="link-tag" data-a="goto-loc" data-id="${l._id}">${locTag(l, { code: true })}</button>${l.notes ? `<div class="small muted truncate" style="margin-top:3px">${esc(l.notes)}</div>` : ''}</div><button class="btn sm" data-a="loc-dep-new" data-id="${l._id}" data-write>${icon('map-pin-plus', 13)}Add deployment</button></div>`;
+      el.innerHTML = `<header class="card-h">${icon('bell-dot')}<h3>Needs attention</h3>${total ? `<span class="badge warn">${total}</span>` : ''}</header>`
+        + (total
+          ? group('unloc', 'Deployments without a location', 'map-pin-off', 'warn', unloc, unlocRow, S.canWrite() ? 'suggestions from legacy coordinates' : '')
+            + group('released', 'Released wireless cameras', 'unlink', 'muted', released, relRow)
+            + group('empty', 'Empty locations', 'circle-dashed', 'info', empties, emptyRow)
+          : `<div class="card-empty">${icon('circle-check')}<div><strong>All clear.</strong> Every deployment has a location.</div></div>`);
+    }
+    function paintOvMap(el) {
+      const locs = S.locations();
+      const extras = S.allDeployments().filter((d) => !d.locationId && d.location).map((d) => ({ lat: d.location.lat, lng: d.location.lng, color: '#f76808', tooltip: `${d.cameraId} · ${d.name} — needs a location`, onClick: () => go({ type: 'camera', id: d.cameraId }, { open: { depEdit: d._id } }) }));
+      const sig = JSON.stringify([locs.map((l) => [l._id, l.lat, l.lng, l.color, l.name]), extras.map((e) => [e.lat, e.lng, e.tooltip])]);
+      if (maps.ovmap && maps.ovmap.sig === sig && el.contains(maps.ovmap.box)) return;
+      killMap('ovmap');
+      el.innerHTML = '<div class="map ovmap"></div>';
+      const box = $('.map', el);
+      const inst = Maps.overview(box, { locations: locs, extraPoints: extras, showLabels: false, onSelect: (id) => go({ type: 'location', id }) });
+      maps.ovmap = { inst, sig, box };
+    }
+
+    // ---------- create (inline "creating…" state) ----------
+    function renderCreate(el) {
+      const [title, ic, sub, tone] = {
+        camera: ['New camera', 'camera', 'Set up a camera, its deployments and locations before its images are uploaded.', ''],
+        wireless: ['Register a wireless camera', 'radio-tower', 'Pair a cellular camera with this project so its images stream in.', 'w'],
+        location: ['New location', 'map-pinned', 'A physical site that can host many deployments over the years.', ''],
+      }[ui.mode];
+      el.innerHTML = `<div class="crumbs"><button class="btn ghost sm" data-a="cancel-create">${icon('arrow-left', 14)}${ui.sel ? `Back to <span class="${ui.sel.type === 'camera' ? 'mono' : ''}">${esc(selLabel(ui.sel))}</span>` : 'Back to overview'}</button><span class="spacer"></span><span class="small muted">Creating…</span></div>
+        <div class="create-wrap"><div class="create-head"><div class="dh-ic ${tone}">${icon(ic)}</div><div><h2>${title}</h2><p>${sub}</p></div></div>
+        <section class="card editing"><div class="if-body" id="create-host"></div></section></div>`;
+      const host = $('#create-host', el);
+      if (ui.mode === 'camera') {
+        Forms.camera(host, { onCancel: cancelCreate, onDone: (r) => finishCreate({ type: 'camera', id: r.cameraId }, r.addDeployment ? { depNew: true } : null) });
+      } else if (ui.mode === 'wireless') {
+        Forms.wireless(host, { serial: ui.modeOpts.serial, make: ui.modeOpts.make, onCancel: cancelCreate, onDone: (r) => finishCreate({ type: 'camera', id: r.cameraId }) });
+      } else {
+        Forms.location(host, { lat: ui.modeOpts.lat ?? '', lng: ui.modeOpts.lng ?? '', preselect: ui.modeOpts.preselect || [], onCancel: cancelCreate, onDone: (r) => finishCreate({ type: 'location', id: r.locationId }) });
+      }
+    }
+
+    // ------------------------------------------------------------------ actions
+    const camHandlers = {
+      onViewImages: (c) => UI.toast(`Would close this modal and filter images to ${c._id}`),
+      onEdit: () => openForm('details'),
+      onAddDeployment: () => openForm('depNew'),
+      onEditSerial: () => openForm('serial'),
+      onDelete: (c) => Forms.deleteCamera(c),
+      onRelease: (c) => Forms.release(c),
+      onReregister: (c) => Forms.reregister(c),
+    };
+    function locMenu(anchor) {
+      const l = S.location(ui.sel.id), w = S.canWrite();
+      UI.menu(anchor, [
+        { label: 'View images', icon: 'images', onClick: () => UI.toast(`Would close this modal and filter images to ${l.name}`) },
+        { label: 'Copy coordinates', icon: 'copy', onClick: () => copyText(fmtCoords(l)) },
+        w && 'sep',
+        w && { label: 'Edit location', icon: 'pencil', onClick: () => openForm('locDetails') },
+        w && { label: 'New deployment here', icon: 'map-pin-plus', onClick: () => openForm('depsForm', 'new') },
+        w && { label: 'Assign existing deployments', icon: 'link', onClick: () => openForm('depsForm', 'assign') },
+        w && 'sep',
+        w && { label: 'Delete location', icon: 'trash-2', danger: true, onClick: () => Forms.deleteLocation(l) },
+      ].filter(Boolean));
+    }
+    function clearFilters() { ui.q = ''; $('#q').value = ''; ui.locFilter.clear(); ui.chips.clear(); renderList(); scrollSelIntoView(); }
+
+    $('#detail').addEventListener('click', (e) => {
+      const t = e.target.closest('[data-a]');
+      if (!t || t.disabled) return;
+      const a = t.dataset.a, id = t.dataset.id;
+      switch (a) {
+        case 'back': return goBack();
+        case 'fwd': return goFwd();
+        case 'home': return go(null);
+        case 'tab': ui.tab = t.dataset.tab; return renderList();
+        case 'goto-loc': return go({ type: 'location', id });
+        case 'goto-cam': return go({ type: 'camera', id });
+        case 'copy': return copyText(t.dataset.text);
+        case 'view-images': return UI.toast(`Would close this modal and filter images to ${t.dataset.label}`);
+        case 'add-dep': return openForm('depNew');
+        case 'cam-menu': return UI.menu(t, UI.cameraMenuItems(S.camera(ui.sel.id), camHandlers));
+        case 'loc-menu': return locMenu(t);
+        case 'edit-details': return openForm('details');
+        case 'edit-loc': return openForm('locDetails');
+        case 'edit-dep': return openForm('depEdit', t.dataset.dep);
+        case 'del-dep': return Forms.deleteDeployment(S.deployment(ui.sel.id, t.dataset.dep));
+        case 'close-form': return closeForm(t.dataset.form);
+        case 'quick-assign': {
+          const l = S.location(t.dataset.loc);
+          return UI.result(S.assignDeployments(t.dataset.loc, [t.dataset.dep]), `Assigned to ${l ? l.name : 'location'}`);
+        }
+        case 'assign-open': return openForm('depsForm', 'assign');
+        case 'dep-here': return openForm('depsForm', 'new');
+        case 'do-assign': {
+          const ids = [...ui.assignSel], l = S.location(ui.sel.id);
+          if (!ids.length) return;
+          if (UI.result(S.assignDeployments(l._id, ids), `Assigned ${plural(ids.length, 'deployment')} to ${l.name}`)) { ui.flash = ids[0]; closeForm('depsForm'); paint('ldeps'); refreshIcons(); }
+          return;
+        }
+        case 'unassign': {
+          const l = S.location(ui.sel.id);
+          return UI.result(S.unassignDeployment(t.dataset.dep), `Removed from ${l.name}`);
+        }
+        case 'edit-dep-at-cam': return go({ type: 'camera', id: t.dataset.cam }, { open: { depEdit: t.dataset.dep } });
+        case 'set-loc': return go({ type: 'camera', id: t.dataset.cam }, { open: { depEdit: t.dataset.dep } });
+        case 'loc-dep-new': return go({ type: 'location', id }, { open: { depsForm: 'new' } });
+        case 'reregister': return Forms.reregister(S.camera(t.dataset.cam));
+        case 'new-cam': return startCreate('camera');
+        case 'new-wireless': return startCreate('wireless');
+        case 'new-loc': return startCreate('location');
+        case 'new-loc-from': {
+          const d = S.findDeployment(t.dataset.dep), c = d && S.effectiveCoords(d);
+          return c && startCreate('location', { lat: c.lat, lng: c.lng, preselect: [d._id] });
+        }
+        case 'cancel-create': return cancelCreate();
+        case 'attn-more': ui.attnAll[t.dataset.k] = !ui.attnAll[t.dataset.k]; paint('ovattn'); return refreshIcons();
+        case 'tile': {
+          const k = t.dataset.k;
+          if (k === 'deployments') return $('#d-ovattn').scrollIntoView({ behavior: 'smooth', block: 'start' });
+          ui.tab = k === 'locations' ? 'locations' : 'cameras';
+          if (k === 'wireless') { ui.chips.add('wireless'); ui.chips.delete('released'); }
+          return renderList();
+        }
+      }
+    });
+
+    // ---------- left pane events ----------
+    $('#q').addEventListener('input', UI.debounce((e) => { ui.q = e.target.value.trim(); renderList(); }, 100));
+    $('#q').addEventListener('keydown', (e) => { if (e.key === 'Escape' && e.target.value) { e.stopPropagation(); e.target.value = ''; ui.q = ''; renderList(); } });
+    $('#tabs').onclick = (e) => { const b = e.target.closest('[data-tab]'); if (b && b.dataset.tab !== ui.tab) { ui.tab = b.dataset.tab; closePop(); renderList(); scrollSelIntoView(); } };
+    $('#filters').onclick = (e) => {
+      const c = e.target.closest('[data-chip]');
+      if (c) { const k = c.dataset.chip; ui.chips.has(k) ? ui.chips.delete(k) : ui.chips.add(k); return renderList(); }
+      const lf = e.target.closest('#locFilterBtn'); if (lf) openLocPop(lf);
+    };
+    $('#activeFilters').onclick = (e) => { const r = e.target.closest('[data-rmloc]'); if (r) { ui.locFilter.delete(r.dataset.rmloc); renderList(); drawPop(); } };
+    $('#listMeta').onchange = (e) => { if (e.target.id === 'sortSel') { ui.sort[ui.tab] = e.target.value; renderList(); } };
+    document.querySelector('.lp').addEventListener('click', (e) => { if (e.target.closest('[data-clear-filters]')) clearFilters(); });
+    $('#list').onclick = (e) => { const it = e.target.closest('[data-item]'); if (it) go({ type: it.dataset.type, id: it.dataset.id }, { history: 'reset' }); };
+    $('#homeBtn').onclick = () => go(null);
+    $('#addBtn').onclick = (e) => UI.menu(e.currentTarget, [
+      { header: 'Create' },
+      { label: 'New camera', icon: 'camera', onClick: () => startCreate('camera') },
+      { label: 'Register wireless camera', icon: 'radio-tower', onClick: () => startCreate('wireless') },
+      { label: 'New location', icon: 'map-pinned', onClick: () => startCreate('location') },
+    ]);
+
+    // ---------- location filter popover ----------
+    let pop = null, popQ = '';
+    function closePop() { if (pop) { pop.remove(); pop = null; document.removeEventListener('mousedown', popOutside, true); } }
+    function popOutside(e) { if (pop && !pop.contains(e.target) && !e.target.closest('#locFilterBtn')) closePop(); }
+    function drawPop() {
+      if (!pop) return;
+      pop.querySelectorAll('[data-scope]').forEach((b) => b.classList.toggle('on', b.dataset.scope === ui.locScope));
+      const curByLoc = {};
+      S.cameras().forEach((c) => { const cl = S.currentLocation(c._id); const k = cl ? cl._id : '__none'; curByLoc[k] = (curByLoc[k] || 0) + 1; });
+      const cnt = (id) => {
+        if (ui.locScope === 'current') return curByLoc[id] || 0;
+        if (id === '__none') return new Set(S.allDeployments().filter((d) => !d.locationId && !isDef(d)).map((d) => d.cameraId)).size;
+        return S.camerasAtLocation(id).length;
+      };
+      const opts = [{ _id: '__none', name: ui.locScope === 'current' ? 'No current location' : 'Has unlocated deployments', color: null }, ...S.locations()].filter((l) => !popQ || l._id === '__none' || S.matchLocation(l, popQ));
+      pop.querySelector('.opts').innerHTML = opts.map((l) => `<label><input type="checkbox" value="${l._id}" ${ui.locFilter.has(l._id) ? 'checked' : ''}><span class="loc-dot" style="${l.color ? `background:${l.color}` : 'border:1.5px dashed var(--slate9)'}"></span><span class="grow truncate ${l.color ? '' : 'italic muted'}">${esc(l.name)}</span><span class="small light">${cnt(l._id)}</span></label>`).join('');
+      pop.querySelector('[data-n]').textContent = ui.locFilter.size ? `${ui.locFilter.size} selected` : 'cameras per location';
+    }
+    function openLocPop(btn) {
+      if (pop) return closePop();
+      pop = document.createElement('div'); pop.className = 'filter-pop';
+      const r = btn.getBoundingClientRect();
+      pop.style.left = `${r.left}px`; pop.style.top = `${r.bottom + 4}px`;
+      pop.innerHTML = `<div class="seg"><button data-scope="ever">Ever deployed at</button><button data-scope="current">Currently at</button></div><div class="search">${icon('search')}<input class="input" placeholder="Find a location…" value="${esc(popQ)}"></div><div class="opts"></div><div class="pop-foot"><button class="btn ghost sm" data-clear>Clear</button><span class="spacer"></span><span class="small light" data-n></span></div>`;
+      document.body.appendChild(pop); drawPop(); refreshIcons();
+      const inp = pop.querySelector('input.input'); inp.focus();
+      inp.oninput = () => { popQ = inp.value; drawPop(); };
+      pop.onclick = (e) => {
+        const s = e.target.closest('[data-scope]'); if (s) { ui.locScope = s.dataset.scope; drawPop(); renderList(); }
+        if (e.target.closest('[data-clear]')) { ui.locFilter.clear(); drawPop(); renderList(); }
+      };
+      pop.onchange = (e) => { if (e.target.type !== 'checkbox') return; e.target.checked ? ui.locFilter.add(e.target.value) : ui.locFilter.delete(e.target.value); drawPop(); renderList(); };
+      setTimeout(() => document.addEventListener('mousedown', popOutside, true), 0);
+    }
+
+    // ---------- keyboard ----------
+    document.addEventListener('keydown', (e) => {
+      if (document.querySelector('.dialog, .menu') || pop) return;
+      const ae = document.activeElement;
+      const typing = ae && (/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) || ae.isContentEditable);
+      if (e.key === '/' && !typing) { e.preventDefault(); $('#q').focus(); $('#q').select(); return; }
+      if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && (!typing || ae.id === 'q') && !anyFormOpen() && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        const items = [...document.querySelectorAll('#list [data-item]')];
+        if (!items.length) return;
+        e.preventDefault();
+        let i = items.findIndex((x) => x.classList.contains('on'));
+        const dir = e.key === 'ArrowDown' ? 1 : -1;
+        i = i < 0 ? (dir > 0 ? 0 : items.length - 1) : Math.max(0, Math.min(items.length - 1, i + dir));
+        go({ type: items[i].dataset.type, id: items[i].dataset.id }, { history: 'reset', force: true });
+      }
+    });
+
+    // ------------------------------------------------------------------ store sync
+    let missingT = null;
+    function onStore() {
+      renderList();
+      if (!S.canWrite() && anyFormOpen()) { ui.mode = 'view'; ui.f = blankForms(); renderDetail(); return; }
+      if (ui.mode !== 'view') return;
+      if (ui.sel && !exists(ui.sel)) {
+        // Wait a tick: forms call onDone synchronously right after the mutation (e.g. a serial rename selects the new id).
+        clearTimeout(missingT);
+        missingT = setTimeout(() => { if (ui.mode === 'view' && ui.sel && !exists(ui.sel)) { ui.sel = null; ui.f = blankForms(); renderList(); renderDetail(); } }, 0);
+        return;
+      }
+      if (!D || D.key !== selKey()) return renderDetail();
+      refreshDetail();
+    }
+    Store.subscribe(onStore);
+    renderList();
+    renderDetail();
+  </script>
+</body>
+</html>
