@@ -64,7 +64,7 @@
     <a class="card" href="design-1-explorer.html">
       <span class="num">Design 1</span>
       <h3><i data-lucide="list-tree"></i>Unified Explorer</h3>
-      <p class="concept">Today's camera → deployment tree, modernised, with a <strong>Group by</strong> switch: <em>Camera</em>, <em>Location</em>, or a flat sortable list of all deployments. Forms open in a side drawer.</p>
+      <p class="concept">Today's camera → deployment tree, modernised, with a <strong>Group by</strong> switch: <em>Camera</em> or <em>Location</em>. Sortable by name, date added or last modified. Forms open in a side drawer and use a simplified field set (no nicknames or site codes, date-only deployment starts, bulk wireless registration).</p>
       <dl><dt>Best for</dt><dd>Lowest-risk evolution; familiar to current users.</dd><dt>Tradeoff</dt><dd>One dense table carries everything; less room for rich location context (maps, history).</dd></dl>
       <span class="open">Open prototype <i data-lucide="arrow-right"></i></span>
     </a>
@@ -207,7 +207,7 @@ FiltersSchema.add({ locations: { type: [String], default: undefined } }); // exp
     <li>Add the new fields; nothing breaks, since <code>locationId</code> is optional.</li>
     <li>For each project, <strong>cluster</strong> deployments that have coordinates (e.g. within 25 m, or matching names) into proposed Locations. Create them, set <code>locationId</code>, and clear overrides that equal the Location point.</li>
     <li>Leave ambiguous ones unassigned. Every prototype shows "Needs location" with nearby suggestions, so users can finish the job themselves. A dry-run report per project is a good idea before you write anything.</li>
-    <li>Default deployments: allow assigning a Location (many legacy cameras, like <code>SouthRidge</code>, only have a default deployment and are effectively named after a site), but keep name and dates locked.</li>
+    <li>Default deployments: <strong>no Locations</strong> (decided Dec 17). Legacy cameras that only have a default deployment (like <code>SouthRidge</code>) need a real, dated deployment to be tied to a Location. Pick an early start date so most of their images move into it.</li>
   </ol>
 
   <h3>6. Camtrap DP mapping (nice-to-have alignment)</h3>

@@ -46,6 +46,9 @@
  *   assignDeployments(locId, depIds[]) / unassignDeployment(depId)
  *   Store.undo()
  *   Store.batch(fn)                               run several mutations as one undo step
+ *
+ * Cameras and Locations carry `created` / `updated` ISO timestamps. `updated` is bumped whenever the record
+ * or anything belonging to it changes (e.g. a deployment on that camera, or a deployment assigned to that location).
  */
 (function () {
   const PALETTE = [
@@ -193,9 +196,33 @@
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const ls = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch (e) { return d; } };
 
+  const hash = (str) => [...String(str)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+  const DAY = 86400000;
+  const MOCK_NOW = Date.parse('2026-12-09T12:00:00-08:00');
+  function seedDates(data) {
+    const at = (ms) => new Date(Math.min(ms, MOCK_NOW)).toISOString();
+    const starts = (deps) => deps.filter((d) => d.startDate).map((d) => Date.parse(d.startDate));
+    for (const c of data.cameras) {
+      const h = hash(c._id), st = starts(c.deployments);
+      const created = c.createdVia === 'manual' ? Date.parse('2026-11-18T10:30:00-08:00')
+        : st.length ? Math.min(...st) - (3 + (h % 40)) * DAY
+        : Date.parse('2022-03-01T09:00:00-08:00') + (h % 900) * DAY;
+      c.created = at(created);
+      c.updated = at(Math.max(created + (h % 5) * DAY, ...st.map((t) => t + (h % 21) * DAY)));
+    }
+    for (const l of data.locations) {
+      const h = hash(l._id + l.name);
+      const st = starts(data.cameras.flatMap((c) => c.deployments.filter((d) => d.locationId === l._id)));
+      const created = st.length ? Math.min(...st) - (5 + (h % 60)) * DAY : Date.parse('2026-10-02T14:00:00-07:00') + (h % 30) * DAY;
+      l.created = at(created);
+      l.updated = at(Math.max(created + (h % 9) * DAY, ...st.map((t) => t + (h % 14) * DAY)));
+    }
+  }
+
   function init(size) {
     const data = size === 'large' ? buildLarge() : buildMedium();
     data.locations.forEach((l, i) => (l.color = PALETTE[i % PALETTE.length]));
+    seedDates(data);
     return {
       project: { _id: 'independence_lake', name: 'Independence Lake', timezone: TZ },
       cameras: data.cameras,
@@ -295,6 +322,18 @@
       return { status: 'new' };
     },
 
+    // ---------- modification tracking ----------
+    _touch(camIds = [], locIds = []) {
+      const now = new Date().toISOString();
+      camIds.filter(Boolean).forEach((id) => { const c = Store.camera(id); if (c) c.updated = now; });
+      locIds.filter(Boolean).forEach((id) => { const l = Store.location(id); if (l) l.updated = now; });
+    },
+    _depOwners(depIds) {
+      const cams = [], locs = [];
+      Store.state.cameras.forEach((c) => c.deployments.forEach((d) => { if (depIds.includes(d._id)) { cams.push(c._id); locs.push(d.locationId); } }));
+      return { cams, locs };
+    },
+
     // ---------- mutations ----------
     createCamera({ _id, name = '', make = '', model = '', notes = '' }) {
       _id = (_id || '').trim();
@@ -302,12 +341,14 @@
       if (!/^[a-zA-Z0-9_.-]+$/.test(_id)) return { ok: false, error: "Serial numbers can't contain spaces or special characters" };
       if (Store.camera(_id)) return { ok: false, error: `Camera ${_id} already exists in this project` };
       Store._snap();
-      Store.state.cameras.push({ _id, name, make, model, notes, isWireless: false, createdVia: 'manual', lastImageAt: null, deployments: [defaultDep(0)] });
+      const now = new Date().toISOString();
+      Store.state.cameras.push({ _id, name, make, model, notes, isWireless: false, createdVia: 'manual', lastImageAt: null, created: now, updated: now, deployments: [defaultDep(0)] });
       return Store._commit({ ok: true, cameraId: _id });
     },
     updateCamera(id, patch) {
       const cam = Store.camera(id); if (!cam) return { ok: false, error: 'Not found' };
       Store._snap(); ['name', 'make', 'model', 'notes'].forEach((k) => k in patch && (cam[k] = patch[k]));
+      Store._touch([id]);
       return Store._commit({ ok: true });
     },
     updateSerial(id, newSerial) {
@@ -325,9 +366,11 @@
         if (def && tdef) tdef.imageCount += def.imageCount;
         target.deployments.push(...cam.deployments.filter((d) => d.name !== 'default'));
         Store.state.cameras = Store.state.cameras.filter((c) => c !== cam);
+        Store._touch([newSerial]);
         return Store._commit({ ok: true, merged: true, cameraId: newSerial });
       }
       cam._id = newSerial;
+      Store._touch([newSerial]);
       return Store._commit({ ok: true, cameraId: newSerial });
     },
     deleteCamera(id) {
@@ -339,11 +382,11 @@
     releaseCamera(id) {
       const cam = Store.camera(id); if (!cam || !cam.isWireless) return { ok: false, error: 'Not a wireless camera' };
       if (Store.state.isDefaultProject) return { ok: false, error: 'You cannot release wireless cameras from the Default Project' };
-      Store._snap(); cam.active = false; return Store._commit({ ok: true });
+      Store._snap(); cam.active = false; Store._touch([id]); return Store._commit({ ok: true });
     },
     reregisterCamera(id) {
       const cam = Store.camera(id); if (!cam || !cam.isWireless) return { ok: false, error: 'Not a wireless camera' };
-      Store._snap(); cam.active = true; return Store._commit({ ok: true });
+      Store._snap(); cam.active = true; Store._touch([id]); return Store._commit({ ok: true });
     },
     registerWireless({ make, serial }) {
       serial = (serial || '').trim();
@@ -355,8 +398,10 @@
       Store._snap();
       if (s.status === 'exists-non-wireless') {
         const cam = Store.camera(serial); cam.isWireless = true; cam.active = true; cam.make = make;
+        Store._touch([serial]);
       } else {
-        Store.state.cameras.push({ _id: serial, name: '', make, model: '', notes: '', isWireless: true, active: true, createdVia: 'wireless', lastImageAt: null, deployments: [defaultDep(0)] });
+        const now = new Date().toISOString();
+        Store.state.cameras.push({ _id: serial, name: '', make, model: '', notes: '', isWireless: true, active: true, createdVia: 'wireless', lastImageAt: null, created: now, updated: now, deployments: [defaultDep(0)] });
       }
       return Store._commit({ ok: true, cameraId: serial });
     },
@@ -368,19 +413,21 @@
       Store._snap();
       const nd = { _id: newId(), description: '', timezone: TZ, editable: true, locationId: null, location: null, imageCount: rint(0, 2000), ...d };
       cam.deployments.push(nd);
+      Store._touch([cameraId], [nd.locationId]);
       return Store._commit({ ok: true, deploymentId: nd._id });
     },
     updateDeployment(cameraId, depId, patch) {
       const cam = Store.camera(cameraId); const d = cam && cam.deployments.find((x) => x._id === depId);
       if (!d) return { ok: false, error: 'Deployment not found' };
       if (d.editable === false && Object.keys(patch).some((k) => k !== 'locationId' && k !== 'location')) return { ok: false, error: 'Default deployments cannot be edited' };
-      Store._snap(); Object.assign(d, patch); return Store._commit({ ok: true });
+      Store._snap(); const oldLoc = d.locationId; Object.assign(d, patch); Store._touch([cameraId], [oldLoc, d.locationId]); return Store._commit({ ok: true });
     },
     deleteDeployment(cameraId, depId) {
       const cam = Store.camera(cameraId); const d = cam && cam.deployments.find((x) => x._id === depId);
       if (!d) return { ok: false, error: 'Deployment not found' };
       if (d.editable === false) return { ok: false, error: 'Default deployments cannot be deleted' };
       Store._snap(); cam.deployments = cam.deployments.filter((x) => x._id !== depId);
+      Store._touch([cameraId], [d.locationId]);
       // images fall back to the previous deployment
       return Store._commit({ ok: true });
     },
@@ -389,23 +436,26 @@
       if (!isFinite(loc.lat) || !isFinite(loc.lng)) return { ok: false, error: 'Coordinates are required' };
       if (Store.state.locations.some((l) => l.name.toLowerCase() === loc.name.trim().toLowerCase())) return { ok: false, error: 'A location with that name already exists' };
       Store._snap();
-      const l = { _id: newId(), code: '', elevation: null, uncertainty: null, timezone: TZ, notes: '', color: PALETTE[Store.state.locations.length % PALETTE.length], ...loc, name: loc.name.trim() };
+      const now = new Date().toISOString();
+      const l = { _id: newId(), code: '', elevation: null, uncertainty: null, timezone: TZ, notes: '', color: PALETTE[Store.state.locations.length % PALETTE.length], ...loc, name: loc.name.trim(), created: now, updated: now };
       Store.state.locations.push(l);
       return Store._commit({ ok: true, location: l });
     },
     updateLocation(id, patch) {
       const l = Store.location(id); if (!l) return { ok: false, error: 'Not found' };
       if (patch.name !== undefined && !patch.name.trim()) return { ok: false, error: 'A name is required' };
-      Store._snap(); Object.assign(l, patch); return Store._commit({ ok: true });
+      Store._snap(); Object.assign(l, patch); Store._touch([], [id]); return Store._commit({ ok: true });
     },
     deleteLocation(id) {
       Store._snap();
       Store.state.locations = Store.state.locations.filter((l) => l._id !== id);
-      Store.state.cameras.forEach((c) => c.deployments.forEach((d) => { if (d.locationId === id) d.locationId = null; }));
+      Store.state.cameras.forEach((c) => c.deployments.forEach((d) => { if (d.locationId === id) { d.locationId = null; Store._touch([c._id]); } }));
       return Store._commit({ ok: true });
     },
     assignDeployments(locId, depIds) {
       Store._snap();
+      const owners = Store._depOwners(depIds);
+      Store._touch(owners.cams, [...owners.locs, locId]);
       Store.state.cameras.forEach((c) => c.deployments.forEach((d) => {
         if (!depIds.includes(d._id)) return;
         d.locationId = locId;
@@ -417,6 +467,8 @@
     },
     unassignDeployment(depId) {
       Store._snap();
+      const owners = Store._depOwners([depId]);
+      Store._touch(owners.cams, owners.locs);
       Store.state.cameras.forEach((c) => c.deployments.forEach((d) => { if (d._id === depId) d.locationId = null; }));
       return Store._commit({ ok: true });
     },
