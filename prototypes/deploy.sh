@@ -23,7 +23,7 @@ SLS="../node_modules/.bin/serverless"
 AWS=(aws --profile "$PROFILE" --region "$REGION")
 
 if [[ "${1:-}" != "--content-only" ]]; then
-  [[ -x "$SLS" ]] || { echo "Serverless not found at $SLS — run 'npm install' in animl-frontend first." >&2; exit 1; }
+  [[ -x "$SLS" ]] || { echo "Serverless not found at ${SLS} - run 'npm install' in animl-frontend first." >&2; exit 1; }
 
   cred="$("${AWS[@]}" ssm get-parameter --name "$PARAM_NAME" --with-decryption \
     --query Parameter.Value --output text 2>/dev/null)" || {
@@ -35,7 +35,7 @@ if [[ "${1:-}" != "--content-only" ]]; then
   auth_hash="$(printf 'Basic %s' "$(printf '%s' "$cred" | base64 | tr -d '\n')" | shasum -a 256 | cut -d' ' -f1)"
   unset cred
 
-  echo "Deploying infrastructure ($STACK)…"
+  echo "Deploying infrastructure (${STACK})..."
   AWS_PROFILE_NAME="$PROFILE" "$SLS" deploy --stage "$STAGE" --param="authHash=${auth_hash}"
 fi
 
@@ -47,11 +47,11 @@ BUCKET="$(output PrototypesBucketName)"
 DIST_ID="$(output PrototypesDistributionId)"
 URL="$(output PrototypesUrl)"
 
-echo "Uploading site/ to s3://$BUCKET…"
+echo "Uploading site/ to s3://${BUCKET}..."
 "${AWS[@]}" s3 sync site/ "s3://$BUCKET" --delete --exclude ".DS_Store" --cache-control "max-age=60"
 
-echo "Invalidating CloudFront cache…"
+echo "Invalidating CloudFront cache..."
 "${AWS[@]}" cloudfront create-invalidation --distribution-id "$DIST_ID" --paths "/*" \
   --query Invalidation.Id --output text >/dev/null
 
-echo "Done → $URL"
+echo "Done: ${URL}"
