@@ -98,7 +98,7 @@ const createProjectSchema = Yup.object().shape({
   stage: Yup.string().required('Select a project stage'),
   organization: Yup.string().required('Enter an organization'),
   country: Yup.string().required('Enter a country'),
-  state_province: Yup.string().required('Enter a state/province'),
+  state_province: Yup.string(),
   timezone: Yup.string().required('Select a timezone'),
   latitude: Yup.number()
     .required('Select a location on the map')
