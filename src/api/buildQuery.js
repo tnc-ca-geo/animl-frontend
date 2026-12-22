@@ -203,6 +203,19 @@ const projectFields = `
   availableMLModels
 `;
 
+// Full Project detail plus superuser-only metadata, used by the superuser
+// create/edit Project forms. The API returns null for internalDescription and
+// pointOfContact for non-superusers.
+const adminProjectFields = `
+  ${projectFields}
+  internalDescription
+  pointOfContact {
+    name
+    email
+  }
+  useCases
+`;
+
 const projectAutomationRuleFields = `
   _id
   automationRules {
@@ -248,6 +261,27 @@ const queries = {
     variables: { input: { _ids: [projId] } },
   }),
 
+  // fetch full detail (incl. superuser-only metadata) for the EditProjectForm
+  getEditingProject: (projId) => ({
+    template: `
+      query GetEditingProject($input: QueryProjectsInput) {
+        projects(input: $input) {
+          ${adminProjectFields}
+        }
+      }
+    `,
+    variables: { input: { _ids: [projId] } },
+  }),
+
+  getOrganizations: () => ({
+    template: `
+      query GetOrganizations {
+        organizations
+      }
+    `,
+    variables: {},
+  }),
+
   getProjectAutomationRules: (input) => ({
     template: `
       query GetProjects($input: QueryProjectsInput) {
@@ -264,7 +298,7 @@ const queries = {
       mutation CreateProject($input: CreateProjectInput!) {
         createProject(input: $input) {
           project {
-            ${projectFields}
+            ${adminProjectFields}
           }
         }
       }
@@ -277,7 +311,7 @@ const queries = {
       mutation UpdateProject($input: UpdateProjectInput!) {
         updateProject(input: $input) {
           project {
-            ${projectFields}
+            ${adminProjectFields}
           }
         }
       }
