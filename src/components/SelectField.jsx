@@ -1,6 +1,7 @@
 import React from 'react';
 import _ from 'lodash';
 import Select from 'react-select';
+import CreatableSelect from 'react-select/creatable';
 import { FormError } from './Form';
 import InfoIcon from './InfoIcon';
 
@@ -75,7 +76,13 @@ const SelectField = ({
   maxMenuHeight = 400,
   menuPlacement = 'auto',
   components: customComponents,
+  isCreatable = false,
+  formatCreateLabel,
+  isLoading,
+  placeholder,
 }) => {
+  const SelectComponent = isCreatable ? CreatableSelect : Select;
+
   const handleChange = (value) => {
     onChange(name, value);
   };
@@ -92,7 +99,7 @@ const SelectField = ({
           {tooltip && <InfoIcon tooltipContent={tooltip} maxWidth={tooltipMaxWidth} side="bottom"/>}
         </label>
       )}
-      <Select
+      <SelectComponent
         styles={customStyles}
         inputId={name}
         options={options}
@@ -107,6 +114,9 @@ const SelectField = ({
         maxMenuHeight={maxMenuHeight}
         menuPlacement={menuPlacement}
         {...(customComponents && { components: customComponents })}
+        {...(formatCreateLabel && { formatCreateLabel })}
+        {...(isLoading !== undefined && { isLoading })}
+        {...(placeholder && { placeholder })}
       />
       {!!error && touched && <FormError>{error}</FormError>}
     </div>

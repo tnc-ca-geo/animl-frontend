@@ -4,6 +4,7 @@ import { SearchBox } from '@mapbox/search-js-react';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import { styled } from '../theme/stitches.config.js';
 import { MAPBOX_TOKEN } from '../config.js';
+import { countryNameFromCode, countryNames } from '../app/countries.js';
 import { FormFieldWrapper, FormError } from './Form.jsx';
 
 const MapContainer = styled('div', {
@@ -71,8 +72,11 @@ const LocationPicker = ({
       }));
 
       const context = feature.properties?.context;
-      if (context?.country?.name) {
-        setFieldValue('country', context.country.name);
+      const countryName =
+        countryNameFromCode(context?.country?.country_code) ??
+        countryNames.find((name) => name === context?.country?.name);
+      if (countryName) {
+        setFieldValue('country', countryName);
       }
       if (context?.region?.name) {
         setFieldValue('state_province', context.region.name);
@@ -175,7 +179,7 @@ const LocationPicker = ({
           onMove={(e) => setViewState(e.viewState)}
           onClick={handleMapClick}
           mapboxAccessToken={MAPBOX_TOKEN}
-          mapStyle="mapbox://styles/mapbox/satellite-v9"
+          mapStyle="mapbox://styles/mapbox/satellite-streets-v12"
           style={{ width: '100%', height: '100%' }}
           reuseMaps
         >

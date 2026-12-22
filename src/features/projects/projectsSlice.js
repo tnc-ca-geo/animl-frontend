@@ -28,6 +28,8 @@ const initialState = {
   // responses that have been superseded by a newer selection
   requestedProjectId: null,
   modelOptions: [],
+  // distinct organization names across all Projects (superuser only)
+  organizations: [],
   loadingStates: {
     projectStubs: {
       isLoading: false,
@@ -66,6 +68,11 @@ const initialState = {
       errors: null,
     },
     modelOptions: {
+      isLoading: false,
+      operation: null,
+      errors: null,
+    },
+    organizations: {
       isLoading: false,
       operation: null,
       errors: null,
@@ -125,6 +132,13 @@ const syncProjectStub = (state, project) => {
 const syncProjectStubViews = (state, projId, views) => {
   const stub = state.projectStubs.find((s) => s._id === projId);
   if (stub) stub.views = views.map((v) => ({ _id: v._id, name: v.name }));
+};
+
+// add a newly used organization to the (sorted) organization options
+const addOrganization = (state, organization) => {
+  if (!organization || state.organizations.includes(organization)) return;
+  state.organizations.push(organization);
+  state.organizations.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
 };
 
 export const projectsSlice = createSlice({
@@ -243,6 +257,7 @@ export const projectsSlice = createSlice({
       state.loadingStates.createProject = ls;
 
       state.projectStubs.push(toProjectStub(project));
+      addOrganization(state, project.organization);
       state.successNotif = {
         title: 'Created Project',
         message: 'Project created successfully!',
@@ -271,6 +286,7 @@ export const projectsSlice = createSlice({
       if (state.project?._id === project._id) state.project = project;
       if (state.editingProject?._id === project._id) state.editingProject = project;
       syncProjectStub(state, project);
+      addOrganization(state, project.organization);
       state.successNotif = {
         title: 'Updated Project',
         message: 'Project updated successfully!',
@@ -433,6 +449,22 @@ export const projectsSlice = createSlice({
       const ls = { isLoading: false, operation: null, errors: null };
       state.loadingStates.modelOptions = ls;
       state.modelOptions = payload;
+    },
+
+    getOrganizationsStart: (state) => {
+      const ls = { isLoading: true, operation: 'fetching', errors: null };
+      state.loadingStates.organizations = ls;
+    },
+
+    getOrganizationsFailure: (state, { payload }) => {
+      const ls = { isLoading: false, operation: null, errors: payload };
+      state.loadingStates.organizations = ls;
+    },
+
+    getOrganizationsSuccess: (state, { payload }) => {
+      const ls = { isLoading: false, operation: null, errors: null };
+      state.loadingStates.organizations = ls;
+      state.organizations = payload;
     },
 
     dismissModelsError: (state, { payload }) => {
@@ -677,6 +709,9 @@ export const {
   getModelOptionsStart,
   getModelOptionsFailure,
   getModelOptionsSuccess,
+  getOrganizationsStart,
+  getOrganizationsFailure,
+  getOrganizationsSuccess,
   dismissModelsError,
 
   createProjectLabelStart,
@@ -806,7 +841,7 @@ export const fetchEditingProject = (projId) => async (dispatch) => {
 
     if (token) {
       dispatch(getEditingProjectStart());
-      const res = await call({ request: 'getProject', input: projId });
+      const res = await call({ request: 'getEditingProject', input: projId });
       const project = res.projects[0];
       if (!project) throw new Error(`Project ${projId} not found`);
       dispatch(getEditingProjectSuccess({ project }));
@@ -1022,6 +1057,24 @@ export const fetchModelOptions = () => {
   };
 };
 
+export const fetchOrganizations = () => {
+  return async (dispatch) => {
+    try {
+      dispatch(getOrganizationsStart());
+      const currentUser = await Auth.currentAuthenticatedUser();
+      const token = currentUser.getSignInUserSession().getIdToken().getJwtToken();
+
+      if (token) {
+        const res = await call({ request: 'getOrganizations' });
+        dispatch(getOrganizationsSuccess(res.organizations));
+      }
+    } catch (err) {
+      console.log('err: ', err);
+      dispatch(getOrganizationsFailure(err));
+    }
+  };
+};
+
 // Project Tags thunks
 export const createProjectTag = (payload) => {
   return async (dispatch, getState) => {
@@ -1232,6 +1285,9 @@ export const selectCreateProjectsErrors = (state) =>
 export const selectCreateProjectLoading = (state) =>
   state.projects.loadingStates.createProject.isLoading;
 export const selectModelOptions = (state) => state.projects.modelOptions;
+export const selectOrganizations = (state) => state.projects.organizations;
+export const selectOrganizationsLoading = (state) =>
+  state.projects.loadingStates.organizations.isLoading;
 export const selectModelOptionsLoading = (state) =>
   state.projects.loadingStates.modelOptions.isLoading;
 export const selectProjectLabelsLoading = (state) => state.projects.loadingStates.projectLabels;

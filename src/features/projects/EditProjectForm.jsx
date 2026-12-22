@@ -18,6 +18,16 @@ import SelectField from '../../components/SelectField.jsx';
 import LocationPicker from '../../components/LocationPicker.jsx';
 import { SimpleSpinner, SpinnerOverlay } from '../../components/Spinner.jsx';
 import { buildLocation } from '../../app/utils.js';
+import { countryOptions, getCountryOption } from '../../app/countries.js';
+import InfoIcon from '../../components/InfoIcon.jsx';
+import OrganizationField from './OrganizationField.jsx';
+import { projectFieldTooltips } from './projectFieldTooltips.jsx';
+import {
+  useCaseOptions,
+  projectMetadataSchemaFields,
+  emptyProjectMetadataValues,
+  buildPointOfContact,
+} from './projectFormConfig.js';
 
 import {
   fetchProjectStubs,
@@ -103,9 +113,8 @@ const editProjectSchema = Yup.object().shape({
   description: Yup.string().required('Enter a short description'),
   type: Yup.string().required('Select a project type'),
   stage: Yup.string().required('Select a project stage'),
-  organization: Yup.string().required('Enter an organization'),
-  country: Yup.string().required('Enter a country'),
-  state_province: Yup.string().required('Enter a state/province'),
+  ...projectMetadataSchemaFields,
+  state_province: Yup.string(),
   timezone: Yup.string().required('Select a timezone'),
   latitude: Yup.number()
     .required('Select a location on the map')
@@ -127,10 +136,26 @@ function diffProject(formVals, originalProject) {
   if (formVals.name !== originalProject.name) diffs.name = formVals.name;
   if (formVals.description !== originalProject.description)
     diffs.description = formVals.description;
+  if (formVals.internalDescription !== (originalProject.internalDescription || ''))
+    diffs.internalDescription = formVals.internalDescription;
   if (formVals.type !== originalProject.type) diffs.type = formVals.type;
   if (formVals.stage !== originalProject.stage) diffs.stage = formVals.stage;
   if (formVals.organization !== originalProject.organization)
     diffs.organization = formVals.organization;
+
+  const pointOfContact = buildPointOfContact(formVals);
+  if (
+    pointOfContact.name !== (originalProject.pointOfContact?.name || '') ||
+    pointOfContact.email !== (originalProject.pointOfContact?.email || '')
+  ) {
+    diffs.pointOfContact = pointOfContact;
+  }
+
+  const origUseCases = [...(originalProject.useCases || [])].sort();
+  const currentUseCases = [...formVals.useCases].sort();
+  if (JSON.stringify(origUseCases) !== JSON.stringify(currentUseCases)) {
+    diffs.useCases = formVals.useCases;
+  }
   if (formVals.country !== originalProject.country) diffs.country = formVals.country;
   if (formVals.state_province !== originalProject.state_province)
     diffs.state_province = formVals.state_province;
@@ -155,9 +180,13 @@ function projectToFormValues(project) {
   return {
     name: project.name || '',
     description: project.description || '',
+    internalDescription: project.internalDescription || '',
     type: project.type || '',
     stage: project.stage || '',
     organization: project.organization || '',
+    useCases: project.useCases || [],
+    pointOfContactName: project.pointOfContact?.name || '',
+    pointOfContactEmail: project.pointOfContact?.email || '',
     country: project.country || '',
     state_province: project.state_province || '',
     timezone: project.timezone || '',
@@ -198,7 +227,7 @@ const EditProjectForm = () => {
             description: '',
             type: '',
             stage: '',
-            organization: '',
+            ...emptyProjectMetadataValues,
             country: '',
             state_province: '',
             timezone: '',
@@ -305,14 +334,20 @@ const EditProjectForm = () => {
                 {/* Project identity */}
                 <FieldRow>
                   <FormFieldWrapper>
-                    <label htmlFor="name">Name</label>
+                    <label htmlFor="name">
+                      Name
+                      <InfoIcon tooltipContent={projectFieldTooltips.name} />
+                    </label>
                     <Field name="name" id="name" />
                     {!!errors.name && touched.name && <FormError>{errors.name}</FormError>}
                   </FormFieldWrapper>
                 </FieldRow>
                 <FieldRow>
                   <FormFieldWrapper>
-                    <label htmlFor="description">Description</label>
+                    <label htmlFor="description">
+                      Description
+                      <InfoIcon tooltipContent={projectFieldTooltips.description} />
+                    </label>
                     <Field as="textarea" name="description" id="description" />
                     {!!errors.description && touched.description && (
                       <FormError>{errors.description}</FormError>
@@ -321,9 +356,22 @@ const EditProjectForm = () => {
                 </FieldRow>
                 <FieldRow>
                   <FormFieldWrapper>
+                    <label htmlFor="internalDescription">
+                      Internal description
+                      <InfoIcon tooltipContent={projectFieldTooltips.internalDescription} />
+                    </label>
+                    <Field as="textarea" name="internalDescription" id="internalDescription" />
+                    {!!errors.internalDescription && touched.internalDescription && (
+                      <FormError>{errors.internalDescription}</FormError>
+                    )}
+                  </FormFieldWrapper>
+                </FieldRow>
+                <FieldRow>
+                  <FormFieldWrapper>
                     <SelectField
                       name="type"
                       label="Type"
+                      tooltip={projectFieldTooltips.type}
                       options={typeOptions}
                       value={typeOptions.find(({ value }) => value === values.type)}
                       touched={touched.type}
@@ -338,6 +386,7 @@ const EditProjectForm = () => {
                     <SelectField
                       name="stage"
                       label="Stage"
+                      tooltip={projectFieldTooltips.stage}
                       options={stageOptions}
                       value={stageOptions.find(({ value }) => value === values.stage)}
                       touched={touched.stage}
@@ -349,10 +398,51 @@ const EditProjectForm = () => {
                 </FieldRow>
                 <FieldRow>
                   <FormFieldWrapper>
-                    <label htmlFor="organization">Organization</label>
-                    <Field name="organization" id="organization" />
-                    {!!errors.organization && touched.organization && (
-                      <FormError>{errors.organization}</FormError>
+                    <SelectField
+                      name="useCases"
+                      label="Use cases"
+                      tooltip={projectFieldTooltips.useCases}
+                      options={useCaseOptions}
+                      value={useCaseOptions.filter(({ value }) => values.useCases.includes(value))}
+                      touched={touched.useCases}
+                      onChange={(name, selected) =>
+                        setFieldValue(
+                          name,
+                          (selected || []).map(({ value }) => value),
+                        )
+                      }
+                      onBlur={(name) => setFieldTouched(name, true)}
+                      error={errors.useCases}
+                      isMulti
+                    />
+                  </FormFieldWrapper>
+                </FieldRow>
+                <FieldRow>
+                  <FormFieldWrapper>
+                    <OrganizationField
+                      value={values.organization}
+                      error={errors.organization}
+                      touched={touched.organization}
+                      setFieldValue={setFieldValue}
+                      setFieldTouched={setFieldTouched}
+                    />
+                  </FormFieldWrapper>
+                </FieldRow>
+                <FieldRow>
+                  <FormFieldWrapper>
+                    <label htmlFor="pointOfContactName">Point of contact name</label>
+                    <Field name="pointOfContactName" id="pointOfContactName" />
+                    {!!errors.pointOfContactName && touched.pointOfContactName && (
+                      <FormError>{errors.pointOfContactName}</FormError>
+                    )}
+                  </FormFieldWrapper>
+                </FieldRow>
+                <FieldRow>
+                  <FormFieldWrapper>
+                    <label htmlFor="pointOfContactEmail">Point of contact email</label>
+                    <Field type="email" name="pointOfContactEmail" id="pointOfContactEmail" />
+                    {!!errors.pointOfContactEmail && touched.pointOfContactEmail && (
+                      <FormError>{errors.pointOfContactEmail}</FormError>
                     )}
                   </FormFieldWrapper>
                 </FieldRow>
@@ -375,9 +465,18 @@ const EditProjectForm = () => {
                 {/* Geography */}
                 <FieldRow>
                   <FormFieldWrapper>
-                    <label htmlFor="country">Country</label>
-                    <Field name="country" id="country" />
-                    {!!errors.country && touched.country && <FormError>{errors.country}</FormError>}
+                    <SelectField
+                      name="country"
+                      label="Country"
+                      options={countryOptions}
+                      value={getCountryOption(values.country)}
+                      touched={touched.country}
+                      onChange={(name, { value }) => setFieldValue(name, value)}
+                      onBlur={(name) => setFieldTouched(name, true)}
+                      error={errors.country}
+                      isSearchable
+                      maxMenuHeight={300}
+                    />
                   </FormFieldWrapper>
                 </FieldRow>
                 <FieldRow>
@@ -419,6 +518,7 @@ const EditProjectForm = () => {
                     <SelectField
                       name="availableMLModels"
                       label="Available ML models"
+                      tooltip={projectFieldTooltips.availableMLModels}
                       menuPlacement="top"
                       options={mlModelOptions}
                       value={mlModelOptions.filter(({ value }) =>
