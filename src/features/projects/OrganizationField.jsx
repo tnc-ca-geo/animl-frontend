@@ -31,6 +31,7 @@ const OrganizationField = ({ value, error, touched, setFieldValue, setFieldTouch
   const dispatch = useDispatch();
   const organizations = useSelector(selectOrganizations);
   const isLoading = useSelector(selectOrganizationsLoading);
+  const organizationsError = useSelector((state) => state.projects.loadingStates.organizations.errors);
 
   useEffect(() => {
     dispatch(fetchOrganizations());
@@ -48,6 +49,14 @@ const OrganizationField = ({ value, error, touched, setFieldValue, setFieldTouch
 
   return (
     <>
+      {organizationsError && (
+        <Warning role="alert">
+          Could not load existing organizations. Similar-name suggestions may be unavailable.{' '}
+          <button type="button" disabled={isLoading} onClick={() => dispatch(fetchOrganizations())}>
+            Retry
+          </button>
+        </Warning>
+      )}
       <SelectField
         name="organization"
         label="Organization"
