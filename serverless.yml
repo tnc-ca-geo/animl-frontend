@@ -15,6 +15,9 @@ provider:
     REGION: ${self:provider.region}
     STAGE: ${self:provider.stage}
 
+dashboard:
+  disableMonitoring: true
+
 custom:
   client:
     bucketName: animl-frontend-${self:provider.stage}
