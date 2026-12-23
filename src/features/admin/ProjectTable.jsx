@@ -7,11 +7,11 @@ import {
   Crosshair2Icon,
   ExclamationTriangleIcon,
   DownloadIcon,
+  InfoCircledIcon,
 } from '@radix-ui/react-icons';
 import { StandAloneInput } from '../../components/Form.jsx';
 import Button from '../../components/Button.jsx';
 import IconButton from '../../components/IconButton.jsx';
-import InfoIcon from '../../components/InfoIcon.jsx';
 import Checkbox from '../../components/Checkbox';
 import { CheckboxLabel } from '../../components/CheckboxLabel';
 import {
@@ -179,20 +179,40 @@ const ProjectLink = styled('a', {
 const TooltipText = styled('div', {
   whiteSpace: 'pre-wrap',
   maxWidth: '350px',
+  lineHeight: 1.4,
 });
 
-const WarningIcon = styled(ExclamationTriangleIcon, {
-  color: '$warningBase',
+// a focusable trigger so keyboard users can open the tooltip too
+const TooltipButton = styled('button', {
+  display: 'inline-flex',
+  alignItems: 'center',
   marginLeft: '$1',
+  padding: 0,
+  border: 'none',
+  background: 'none',
+  color: '$textMedium',
+  cursor: 'help',
+  borderRadius: '$1',
+  '&:focus-visible': {
+    outline: '2px solid $blue500',
+    outlineOffset: '2px',
+  },
+  variants: {
+    warning: {
+      true: { color: '$warningBase' },
+    },
+  },
 });
 
-const MissingMetadataIcon = ({ missing }) => (
+const CellTooltip = ({ label, icon, warning, children }) => (
   <Tooltip>
     <TooltipTrigger asChild>
-      <WarningIcon aria-label={`Missing ${missing.join(', ')}`} />
+      <TooltipButton type="button" aria-label={label} warning={warning}>
+        {icon}
+      </TooltipButton>
     </TooltipTrigger>
     <TooltipContent side="right" sideOffset={5}>
-      <TooltipText>Missing {missing.join(', ')}</TooltipText>
+      <TooltipText>{children}</TooltipText>
       <TooltipArrow />
     </TooltipContent>
   </Tooltip>
@@ -255,9 +275,22 @@ const ProjectTable = ({
               {p.projectName}
             </ProjectLink>
             {p.internalDescription && (
-              <InfoIcon tooltipContent={<TooltipText>{p.internalDescription}</TooltipText>} />
+              <CellTooltip
+                label={`Internal description for ${p.projectName}`}
+                icon={<InfoCircledIcon />}
+              >
+                {p.internalDescription}
+              </CellTooltip>
             )}
-            {p.missingMetadata.length > 0 && <MissingMetadataIcon missing={p.missingMetadata} />}
+            {p.missingMetadata.length > 0 && (
+              <CellTooltip
+                label={`${p.projectName} is missing ${p.missingMetadata.join(', ')}`}
+                icon={<ExclamationTriangleIcon />}
+                warning
+              >
+                Missing {p.missingMetadata.join(', ')}
+              </CellTooltip>
+            )}
             {getCoordinates(p) && (
               <IconButton
                 variant="ghost"

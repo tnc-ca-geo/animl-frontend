@@ -64,7 +64,7 @@ const csvCell = (value) => {
   if (value == null) return '';
   let str = String(value);
   // neutralize spreadsheet formula injection from user-provided text
-  if (typeof value === 'string' && /^[=+\-@\t\r]/.test(str)) str = `'${str}`;
+  if (typeof value === 'string' && /^[=+\-@\t\r\n]/.test(str)) str = `'${str}`;
   return /[",\r\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
 };
 

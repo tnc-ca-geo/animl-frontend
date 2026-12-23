@@ -115,6 +115,9 @@ const getBounds = (projects) => {
 };
 
 const FIT_OPTIONS = { padding: 60, maxZoom: 12 };
+
+// width of the map obscured by the details drawer (capped on narrow maps)
+const getDrawerOffset = (map) => Math.min(DRAWER_WIDTH, map.getContainer().clientWidth / 2);
 const SINGLE_PROJECT_ZOOM = 5;
 
 const getInitialViewState = (projects) => {
@@ -193,19 +196,41 @@ const ProjectMap = ({
         .join('|'),
     [locatedProjects],
   );
-  const prevVisibleKey = useRef(visibleKey);
-  useEffect(() => {
-    if (prevVisibleKey.current === visibleKey) return;
-    prevVisibleKey.current = visibleKey;
+
+  // returns false if the map isn't ready yet, so the fit can be retried on load
+  const fitToVisibleProjects = useCallback(() => {
     const map = mapRef.current;
-    if (!map || locatedProjects.length === 0) return;
+    if (!map) return false;
+    if (locatedProjects.length === 0) return true;
+    // keep projects clear of the details drawer while it's open
+    const drawerOffset = selectedProjectId ? getDrawerOffset(map) : 0;
     if (locatedProjects.length === 1) {
-      const [lng, lat] = getCoordinates(locatedProjects[0]);
-      map.flyTo({ center: [lng, lat], zoom: SINGLE_PROJECT_ZOOM, duration: 800 });
+      map.flyTo({
+        center: getCoordinates(locatedProjects[0]),
+        zoom: SINGLE_PROJECT_ZOOM,
+        offset: [-drawerOffset / 2, 0],
+        duration: 800,
+      });
     } else {
-      map.fitBounds(getBounds(locatedProjects), { ...FIT_OPTIONS, duration: 800 });
+      const pad = FIT_OPTIONS.padding;
+      map.fitBounds(getBounds(locatedProjects), {
+        ...FIT_OPTIONS,
+        padding: { top: pad, bottom: pad, left: pad, right: pad + drawerOffset },
+        duration: 800,
+      });
     }
-  }, [visibleKey, locatedProjects]);
+    return true;
+  }, [locatedProjects, selectedProjectId]);
+
+  const fittedKey = useRef(visibleKey);
+  const fitIfVisibleChanged = useCallback(() => {
+    if (fittedKey.current !== visibleKey && fitToVisibleProjects()) {
+      fittedKey.current = visibleKey;
+    }
+  }, [visibleKey, fitToVisibleProjects]);
+
+  // only re-fit when the set of visible projects changes, not on selection changes
+  useEffect(fitIfVisibleChanged, [visibleKey]);
 
   // fly to the selected project when requested from the table ("Locate on map")
   useEffect(() => {
@@ -216,7 +241,7 @@ const ProjectMap = ({
       center: getCoordinates(project),
       zoom: Math.max(mapRef.current.getZoom(), 6),
       // keep the project visible to the left of the details drawer
-      offset: [-DRAWER_WIDTH / 2, 0],
+      offset: [-getDrawerOffset(mapRef.current) / 2, 0],
       duration: 1000,
     });
     // only respond to new focus requests, not to selection or data changes
@@ -234,7 +259,10 @@ const ProjectMap = ({
       const map = mapRef.current;
       const width = map?.getContainer().clientWidth ?? 0;
       if (map && e.point.x > width - DRAWER_WIDTH - 20) {
-        map.easeTo({ center: feature.geometry.coordinates, offset: [-DRAWER_WIDTH / 2, 0] });
+        map.easeTo({
+          center: feature.geometry.coordinates,
+          offset: [-getDrawerOffset(map) / 2, 0],
+        });
       }
     },
     [onSelectProject],
@@ -264,6 +292,7 @@ const ProjectMap = ({
         mapStyle="mapbox://styles/mapbox/satellite-v9"
         style={{ width: '100%', height: '100%' }}
         interactiveLayerIds={[DOTS_LAYER_ID]}
+        onLoad={fitIfVisibleChanged}
         onClick={handleClick}
         onMouseMove={handleMouseMove}
         onMouseLeave={() => setHovered(null)}
