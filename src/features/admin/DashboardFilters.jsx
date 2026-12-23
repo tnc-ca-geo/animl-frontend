@@ -4,6 +4,7 @@ import { styled } from '../../theme/stitches.config.js';
 import Checkbox from '../../components/Checkbox';
 import { CheckboxLabel } from '../../components/CheckboxLabel';
 import { selectAdminFilter, setFilter } from './adminSlice';
+import { useCaseOptions } from '../projects/projectFormConfig.js';
 
 const PROJECT_TYPES = [
   { value: 'external', label: 'External' },
@@ -18,7 +19,7 @@ const PROJECT_STAGES = [
 const FilterBar = styled('div', {
   display: 'flex',
   alignItems: 'center',
-  gap: '$9',
+  gap: '$3 $9',
   flexWrap: 'wrap',
   padding: '$2 $3',
   marginBottom: '$4',
@@ -30,6 +31,7 @@ const FilterBar = styled('div', {
 const FilterGroup = styled('div', {
   display: 'flex',
   alignItems: 'center',
+  flexWrap: 'wrap',
   gap: '$3',
 });
 
@@ -54,28 +56,25 @@ const CheckboxLabelStyled = styled(CheckboxLabel, {
   fontWeight: '$2',
 });
 
+const FilterCheckbox = ({ label, checked, onChange }) => (
+  <CheckboxItem>
+    <Checkbox checked={checked} active={true} indeterminate={false} onChange={onChange} />
+    <CheckboxLabelStyled checked={checked} active={true}>
+      {label}
+    </CheckboxLabelStyled>
+  </CheckboxItem>
+);
+
+const toggleValue = (values, value) =>
+  values.includes(value) ? values.filter((v) => v !== value) : [...values, value];
+
 const DashboardFilters = () => {
   const dispatch = useDispatch();
   const filter = useSelector(selectAdminFilter);
 
-  const handleTypeToggle = useCallback(
-    (typeValue) => {
-      const currentTypes = filter.types || [];
-      const newTypes = currentTypes.includes(typeValue)
-        ? currentTypes.filter((t) => t !== typeValue)
-        : [...currentTypes, typeValue];
-      dispatch(setFilter({ ...filter, types: newTypes }));
-    },
-    [dispatch, filter],
-  );
-
-  const handleStageToggle = useCallback(
-    (stageValue) => {
-      const currentStages = filter.stages || [];
-      const newStages = currentStages.includes(stageValue)
-        ? currentStages.filter((s) => s !== stageValue)
-        : [...currentStages, stageValue];
-      dispatch(setFilter({ ...filter, stages: newStages }));
+  const handleToggle = useCallback(
+    (key, value) => {
+      dispatch(setFilter({ ...filter, [key]: toggleValue(filter[key] || [], value) }));
     },
     [dispatch, filter],
   );
@@ -84,41 +83,48 @@ const DashboardFilters = () => {
     <FilterBar>
       <FilterGroup>
         <GroupLabel>Project Type:</GroupLabel>
-        {PROJECT_TYPES.map((type) => {
-          const checked = (filter.types || []).includes(type.value);
-          return (
-            <CheckboxItem key={type.value}>
-              <Checkbox
-                checked={checked}
-                active={true}
-                indeterminate={false}
-                onChange={() => handleTypeToggle(type.value)}
-              />
-              <CheckboxLabelStyled checked={checked} active={true}>
-                {type.label}
-              </CheckboxLabelStyled>
-            </CheckboxItem>
-          );
-        })}
+        {PROJECT_TYPES.map(({ value, label }) => (
+          <FilterCheckbox
+            key={value}
+            label={label}
+            checked={(filter.types || []).includes(value)}
+            onChange={() => handleToggle('types', value)}
+          />
+        ))}
       </FilterGroup>
       <FilterGroup>
         <GroupLabel>Project Stage:</GroupLabel>
-        {PROJECT_STAGES.map((stage) => {
-          const checked = (filter.stages || []).includes(stage.value);
-          return (
-            <CheckboxItem key={stage.value}>
-              <Checkbox
-                checked={checked}
-                active={true}
-                indeterminate={false}
-                onChange={() => handleStageToggle(stage.value)}
-              />
-              <CheckboxLabelStyled checked={checked} active={true}>
-                {stage.label}
-              </CheckboxLabelStyled>
-            </CheckboxItem>
-          );
-        })}
+        {PROJECT_STAGES.map(({ value, label }) => (
+          <FilterCheckbox
+            key={value}
+            label={label}
+            checked={(filter.stages || []).includes(value)}
+            onChange={() => handleToggle('stages', value)}
+          />
+        ))}
+      </FilterGroup>
+      <FilterGroup>
+        <GroupLabel>Use Cases:</GroupLabel>
+        {useCaseOptions.map(({ value, label }) => (
+          <FilterCheckbox
+            key={value}
+            label={label}
+            checked={(filter.useCases || []).includes(value)}
+            onChange={() => handleToggle('useCases', value)}
+          />
+        ))}
+        <FilterCheckbox
+          label="Unspecified"
+          checked={!!filter.includeUnspecifiedUseCases}
+          onChange={() =>
+            dispatch(
+              setFilter({
+                ...filter,
+                includeUnspecifiedUseCases: !filter.includeUnspecifiedUseCases,
+              }),
+            )
+          }
+        />
       </FilterGroup>
     </FilterBar>
   );

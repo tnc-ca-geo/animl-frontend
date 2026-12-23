@@ -10,7 +10,7 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from 'recharts';
-import { indigo, green, orange } from '@radix-ui/colors';
+import { indigo, green, orange, cyan, crimson } from '@radix-ui/colors';
 import { selectHistory, selectHistoryRange, setHistoryRange } from './adminSlice';
 
 const Section = styled('div', {
@@ -212,6 +212,7 @@ const RANGE_PRESETS = [
   { label: '3mo', days: 90 },
   { label: '6mo', days: 180 },
   { label: '1y', days: 365 },
+  { label: '18mo', days: 548 },
 ];
 
 const getPresetRange = (days) => {
@@ -241,11 +242,24 @@ const toInputDate = (isoStr) => {
   return new Date(isoStr).toISOString().split('T')[0];
 };
 
+// Images are plotted on the left axis; the much smaller counts share the right axis
 const METRICS = [
-  { key: 'Total Images', color: indigo.indigo11 },
-  { key: 'Total Projects', color: green.green11 },
-  { key: 'Total Users', color: orange.orange11 },
+  { key: 'Total Images', field: 'totalImages', color: indigo.indigo11, axis: 'left' },
+  { key: 'Total Projects', field: 'totalProjects', color: green.green11, axis: 'right' },
+  { key: 'Total Users', field: 'totalUsers', color: orange.orange11, axis: 'right' },
+  {
+    key: 'Total Organizations',
+    field: 'totalOrganizations',
+    color: cyan.cyan11,
+    axis: 'right',
+  },
+  { key: 'Total Countries', field: 'totalCountries', color: crimson.crimson11, axis: 'right' },
 ];
+
+const getAxisDomain = (data, metrics) => {
+  const max = data.reduce((acc, row) => Math.max(acc, ...metrics.map((m) => row[m.key] ?? 0)), 0);
+  return [0, Math.max(1, Math.ceil(max * 1.1))];
+};
 
 const GrowthTrends = () => {
   const dispatch = useDispatch();
@@ -292,18 +306,13 @@ const GrowthTrends = () => {
 
   const data = history.map((snapshot) => ({
     date: formatDate(snapshot.snapshotDate),
-    'Total Images': snapshot.platform.totalImages,
-    'Total Projects': snapshot.platform.totalProjects,
-    'Total Users': snapshot.platform.totalUsers,
+    ...Object.fromEntries(METRICS.map(({ key, field }) => [key, snapshot.platform[field]])),
   }));
 
-  const yAxisMax = data.reduce((max, row) => {
-    for (const key of visibleMetrics) {
-      if (row[key] > max) max = row[key];
-    }
-    return max;
-  }, 0);
-  const yAxisDomain = [0, visibleMetrics.size === 0 ? 1 : Math.ceil(yAxisMax * 1.1)];
+  const visibleByAxis = (axis) =>
+    METRICS.filter((m) => m.axis === axis && visibleMetrics.has(m.key));
+  const leftMetrics = visibleByAxis('left');
+  const rightMetrics = visibleByAxis('right');
 
   return (
     <Section>
@@ -356,19 +365,31 @@ const GrowthTrends = () => {
       )}
       {data.length > 0 ? (
         <ResponsiveContainer width="100%" height={350}>
-          <LineChart data={data} margin={{ top: 5, right: 20, left: 10, bottom: 5 }}>
+          <LineChart data={data} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="#f5f5f5" />
             <XAxis dataKey="date" tick={{ fontSize: 12 }} interval="preserveStartEnd" />
             <YAxis
+              yAxisId="left"
+              hide={leftMetrics.length === 0}
               tick={{ fontSize: 12 }}
               tickFormatter={(tick) => tick.toLocaleString('en-US')}
-              domain={yAxisDomain}
+              domain={getAxisDomain(data, leftMetrics)}
+            />
+            <YAxis
+              yAxisId="right"
+              orientation="right"
+              hide={rightMetrics.length === 0}
+              allowDecimals={false}
+              tick={{ fontSize: 12 }}
+              tickFormatter={(tick) => tick.toLocaleString('en-US')}
+              domain={getAxisDomain(data, rightMetrics)}
             />
             <Tooltip content={<ChartTooltip />} />
             {METRICS.map((metric) =>
               visibleMetrics.has(metric.key) ? (
                 <Line
                   key={metric.key}
+                  yAxisId={metric.axis}
                   type="monotone"
                   dataKey={metric.key}
                   stroke={metric.color}
