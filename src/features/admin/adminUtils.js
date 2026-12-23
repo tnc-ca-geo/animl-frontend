@@ -36,20 +36,23 @@ export const formatPointOfContact = (poc) => {
 export const formatLocationName = (project) =>
   [project.state_province, project.country].filter(Boolean).join(', ');
 
+export const getCoordinates = (project) => {
+  const coords = project.location?.geometry?.coordinates;
+  return coords?.length === 2 ? coords : null;
+};
+
 // Admin metadata that hasn't been filled in yet for legacy Projects
 export const getMissingMetadata = (project) => {
   const missing = [];
   if (!project.internalDescription?.trim()) missing.push('internal description');
+  if (!project.organization?.trim()) missing.push('organization');
+  if (!project.country?.trim()) missing.push('country');
+  if (!getCoordinates(project)) missing.push('location');
   if (!project.pointOfContact?.name || !project.pointOfContact?.email) {
     missing.push('point of contact');
   }
   if (!project.useCases?.length) missing.push('use cases');
   return missing;
-};
-
-export const getCoordinates = (project) => {
-  const coords = project.location?.geometry?.coordinates;
-  return coords?.length === 2 ? coords : null;
 };
 
 export const projectUrl = (projectId) =>

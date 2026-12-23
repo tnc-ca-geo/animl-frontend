@@ -393,7 +393,7 @@ const ProjectTable = ({
             {rows.length === 0 && (
               <tr>
                 <EmptyStateCell colSpan={columns.length}>
-                  No projects match the current search.
+                  No projects match the current filters and search.
                 </EmptyStateCell>
               </tr>
             )}

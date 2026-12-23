@@ -77,7 +77,8 @@ const ProjectsSection = () => {
       ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }, []);
 
-  if (!projects.length) return null;
+  // keep the map & table mounted when filters match nothing, so their UI state persists
+  if (!snapshot) return null;
 
   return (
     <Section>

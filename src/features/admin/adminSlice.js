@@ -87,6 +87,7 @@ export const fetchPlatformStats = (filter) => async (dispatch) => {
   const seq = ++latestRequestSeq;
   try {
     await Auth.currentAuthenticatedUser();
+    if (seq !== latestRequestSeq) return;
     dispatch(fetchLatestStart());
     const input = filter ? { filter } : undefined;
     const res = await call({ request: 'getPlatformStats', input });
@@ -105,6 +106,7 @@ export const fetchPlatformStatsHistory =
     const seq = ++historyRequestSeq;
     try {
       await Auth.currentAuthenticatedUser();
+      if (seq !== historyRequestSeq) return;
       dispatch(fetchHistoryStart());
       const historyRange = getState().admin.historyRange;
       const input = { start: historyRange.start, end: historyRange.end };
