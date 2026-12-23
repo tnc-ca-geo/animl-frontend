@@ -58,12 +58,13 @@ const ProjectsSection = () => {
     );
   }, [projects, searchQuery, missingOnly]);
 
-  // drop the selection if the selected project is filtered out
+  // a selected project that's been filtered out is treated as unselected right away (so the
+  // map doesn't fit around a hidden drawer), and the stale selection is then cleared
+  const selectedIsVisible = visibleProjects.some((p) => p.projectId === selectedProjectId);
+  const effectiveSelectedId = selectedIsVisible ? selectedProjectId : null;
   useEffect(() => {
-    if (selectedProjectId && !visibleProjects.some((p) => p.projectId === selectedProjectId)) {
-      setSelectedProjectId(null);
-    }
-  }, [visibleProjects, selectedProjectId]);
+    if (selectedProjectId && !selectedIsVisible) setSelectedProjectId(null);
+  }, [selectedProjectId, selectedIsVisible]);
 
   const handleLocateOnMap = useCallback((projectId) => {
     setSelectedProjectId(projectId);
@@ -86,7 +87,7 @@ const ProjectsSection = () => {
       <div ref={mapSectionRef}>
         <ProjectMap
           projects={visibleProjects}
-          selectedProjectId={selectedProjectId}
+          selectedProjectId={effectiveSelectedId}
           onSelectProject={setSelectedProjectId}
           focusRequest={focusRequest}
           onShowInTable={handleShowInTable}
@@ -96,7 +97,7 @@ const ProjectsSection = () => {
         projects={visibleProjects}
         totalCount={projects.length}
         snapshotDate={snapshot.snapshotDate}
-        selectedProjectId={selectedProjectId}
+        selectedProjectId={effectiveSelectedId}
         onLocateOnMap={handleLocateOnMap}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}

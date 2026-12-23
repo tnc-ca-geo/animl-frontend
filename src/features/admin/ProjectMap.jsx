@@ -216,6 +216,8 @@ const ProjectMap = ({
       map.fitBounds(getBounds(locatedProjects), {
         ...FIT_OPTIONS,
         padding: { top: pad, bottom: pad, left: pad, right: pad + drawerOffset },
+        // don't let the drawer padding persist into later camera movements
+        retainPadding: false,
         duration: 800,
       });
     }
