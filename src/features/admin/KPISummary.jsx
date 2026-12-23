@@ -5,7 +5,7 @@ import { selectLatestSnapshot } from './adminSlice';
 
 const Grid = styled('div', {
   display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+  gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
   gap: '$3',
   marginBottom: '$4',
 });
@@ -63,53 +63,77 @@ const Dot = styled('span', {
   },
 });
 
+const DeltaText = styled('span', {
+  fontSize: '$2',
+  color: '$textLight',
+  variants: {
+    trend: {
+      up: { color: '$successText' },
+      down: { color: '$errorText' },
+      flat: {},
+    },
+  },
+});
+
 const formatNumber = (n) => {
   if (n == null) return '—';
   if (n >= 1000000) return `${(n / 1000000).toFixed(1)}M`;
   return n.toLocaleString('en-US');
 };
 
+const Delta = ({ current, previous }) => {
+  if (current == null || previous == null) return null;
+  const diff = current - previous;
+  if (diff === 0) return <DeltaText trend="flat">No change since last snapshot</DeltaText>;
+  return (
+    <DeltaText trend={diff > 0 ? 'up' : 'down'}>
+      {diff > 0 ? '+' : '−'}
+      {formatNumber(Math.abs(diff))} since last snapshot
+    </DeltaText>
+  );
+};
+
+const KPI_CARDS = [
+  { key: 'totalProjects', label: 'Total Projects' },
+  { key: 'totalOrganizations', label: 'Total Organizations' },
+  { key: 'totalCountries', label: 'Total Countries' },
+  { key: 'totalUsers', label: 'Total Users' },
+  {
+    key: 'totalCameras',
+    label: 'Total Cameras',
+    subStat: { key: 'totalWirelessCameras', label: 'wireless', color: 'blue' },
+  },
+  {
+    key: 'totalImages',
+    label: 'Total Images',
+    subStat: { key: 'totalImagesReviewed', label: 'reviewed', color: 'green' },
+  },
+];
+
 const KPISummary = () => {
   const snapshot = useSelector(selectLatestSnapshot);
 
   if (!snapshot) return null;
 
-  const { platform } = snapshot;
+  const { platform, previousPlatform } = snapshot;
 
   return (
     <Grid>
-      <Card>
-        <CardLabel>Total Projects</CardLabel>
-        <CardValue>{formatNumber(platform.totalProjects)}</CardValue>
-      </Card>
-      <Card>
-        <CardLabel>Total Users</CardLabel>
-        <CardValue>{formatNumber(platform.totalUsers)}</CardValue>
-      </Card>
-      <Card>
-        <CardLabel>Total Cameras</CardLabel>
-        <CardValue>{formatNumber(platform.totalCameras)}</CardValue>
-        <SubStat>
-          <SubStatItem>
-            <Dot color="blue" />
-            {formatNumber(platform.totalWirelessCameras)} wireless
-          </SubStatItem>
-        </SubStat>
-      </Card>
-      <Card>
-        <CardLabel>Total Images</CardLabel>
-        <CardValue>{formatNumber(platform.totalImages)}</CardValue>
-        <SubStat>
-          <SubStatItem>
-            <Dot color="green" />
-            {formatNumber(platform.totalImagesReviewed)} reviewed
-          </SubStatItem>
-          {/* <SubStatItem>
-              <Dot color="orange" />
-              {formatNumber(platform.totalImagesNotReviewed)} not reviewed
-            </SubStatItem> */}
-        </SubStat>
-      </Card>
+      {KPI_CARDS.map(({ key, label, subStat }) => (
+        <Card key={key}>
+          <CardLabel>{label}</CardLabel>
+          <CardValue>{formatNumber(platform[key])}</CardValue>
+          <Delta current={platform[key]} previous={previousPlatform?.[key]} />
+          {subStat && (
+            <SubStat>
+              <SubStatItem>
+                <Dot color={subStat.color} />
+                {formatNumber(platform[subStat.key])} {subStat.label}
+              </SubStatItem>
+            </SubStat>
+          )}
+        </Card>
+      ))}
     </Grid>
   );
 };

@@ -1,8 +1,13 @@
 import { createSlice } from '@reduxjs/toolkit';
 import { Auth } from 'aws-amplify';
 import { call } from '../../api';
+import { ALL_USE_CASES } from './adminUtils.js';
 
 const DEFAULT_HISTORY_DAYS = 180;
+
+// used to discard responses superseded by a newer request (e.g. rapid filter toggling)
+let latestRequestSeq = 0;
+let historyRequestSeq = 0;
 
 const initialState = {
   latestSnapshot: null,
@@ -13,7 +18,9 @@ const initialState = {
   },
   filter: {
     types: ['external'],
-    stages: ['production'],
+    stages: ['production', 'demo'],
+    useCases: ALL_USE_CASES,
+    includeUnspecifiedUseCases: true,
   },
   loadingStates: {
     fetchLatest: {
@@ -77,13 +84,17 @@ export const {
 
 // Thunks
 export const fetchPlatformStats = (filter) => async (dispatch) => {
+  const seq = ++latestRequestSeq;
   try {
     await Auth.currentAuthenticatedUser();
+    if (seq !== latestRequestSeq) return;
     dispatch(fetchLatestStart());
     const input = filter ? { filter } : undefined;
     const res = await call({ request: 'getPlatformStats', input });
+    if (seq !== latestRequestSeq) return;
     dispatch(fetchLatestSuccess(res.platformStats));
   } catch (err) {
+    if (seq !== latestRequestSeq) return;
     console.error('Error fetching platform stats:', err);
     dispatch(fetchLatestFailure(err.message || 'Unknown error'));
   }
@@ -92,15 +103,19 @@ export const fetchPlatformStats = (filter) => async (dispatch) => {
 export const fetchPlatformStatsHistory =
   ({ filter }) =>
   async (dispatch, getState) => {
+    const seq = ++historyRequestSeq;
     try {
       await Auth.currentAuthenticatedUser();
+      if (seq !== historyRequestSeq) return;
       dispatch(fetchHistoryStart());
       const historyRange = getState().admin.historyRange;
       const input = { start: historyRange.start, end: historyRange.end };
       if (filter) input.filter = filter;
       const res = await call({ request: 'getPlatformStatsHistory', input });
+      if (seq !== historyRequestSeq) return;
       dispatch(fetchHistorySuccess(res.platformStatsHistory));
     } catch (err) {
+      if (seq !== historyRequestSeq) return;
       console.error('Error fetching platform stats history:', err);
       dispatch(fetchHistoryFailure(err.message || 'Unknown error'));
     }

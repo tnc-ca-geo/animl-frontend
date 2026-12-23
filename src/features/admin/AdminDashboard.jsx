@@ -12,7 +12,7 @@ import {
 } from './adminSlice';
 import KPISummary from './KPISummary';
 import GrowthTrends from './GrowthTrends';
-import ProjectTable from './ProjectTable';
+import ProjectsSection from './ProjectsSection';
 import DashboardFilters from './DashboardFilters';
 import { SimpleSpinner } from '../../components/Spinner';
 import Callout from '../../components/Callout';
@@ -44,6 +44,26 @@ const Subtitle = styled('p', {
   color: '$textMedium',
 });
 
+const ContentWrapper = styled('div', {
+  position: 'relative',
+});
+
+// shown over existing content while refetching, so the map and its UI state stay mounted
+const LoadingOverlay = styled('div', {
+  position: 'absolute',
+  inset: 0,
+  zIndex: 10,
+  backgroundColor: 'rgba(255, 255, 255, 0.6)',
+});
+
+const StickySpinner = styled('div', {
+  position: 'sticky',
+  top: '45vh',
+  display: 'flex',
+  justifyContent: 'center',
+  paddingTop: '$8',
+});
+
 const SpinnerWrapper = styled('div', {
   display: 'flex',
   justifyContent: 'center',
@@ -59,9 +79,11 @@ const AdminDashboard = () => {
   const historyRange = useSelector(selectHistoryRange);
   const snapshot = useSelector(selectLatestSnapshot);
 
-  // Fetch when filter or historyRange changes
   useEffect(() => {
     dispatch(fetchPlatformStats(filter));
+  }, [filter, dispatch]);
+
+  useEffect(() => {
     dispatch(fetchPlatformStatsHistory({ filter }));
   }, [filter, historyRange, dispatch]);
 
@@ -87,16 +109,23 @@ const AdminDashboard = () => {
           </p>
         </Callout>
       )}
-      {isLoading && !errors ? (
+      {!snapshot && isLoading && !errors ? (
         <SpinnerWrapper>
           <SimpleSpinner />
         </SpinnerWrapper>
       ) : (
-        <>
+        <ContentWrapper>
+          {isLoading && !errors && (
+            <LoadingOverlay>
+              <StickySpinner>
+                <SimpleSpinner />
+              </StickySpinner>
+            </LoadingOverlay>
+          )}
           <KPISummary />
           <GrowthTrends />
-          <ProjectTable />
-        </>
+          <ProjectsSection />
+        </ContentWrapper>
       )}
     </DashboardContainer>
   );

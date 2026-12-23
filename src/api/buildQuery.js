@@ -236,6 +236,18 @@ const projectStubFields = `
   }
 `;
 
+const platformMetricsFields = `
+  totalProjects
+  totalImages
+  totalImagesReviewed
+  totalImagesNotReviewed
+  totalUsers
+  totalCameras
+  totalWirelessCameras
+  totalOrganizations
+  totalCountries
+`;
+
 const queries = {
   // fetch lightweight stubs for every Project the user has access to
   getProjectStubs: () => ({
@@ -1131,13 +1143,10 @@ const queries = {
           _id
           snapshotDate
           platform {
-            totalProjects
-            totalImages
-            totalImagesReviewed
-            totalImagesNotReviewed
-            totalUsers
-            totalCameras
-            totalWirelessCameras
+            ${platformMetricsFields}
+          }
+          previousPlatform {
+            ${platformMetricsFields}
           }
           projects {
             projectId
@@ -1146,6 +1155,14 @@ const queries = {
             stage
             organization
             description
+            internalDescription
+            pointOfContact {
+              name
+              email
+            }
+            useCases
+            country
+            state_province
             location {
               geometry {
                 type
@@ -1167,6 +1184,7 @@ const queries = {
     variables: { input },
   }),
 
+  // only platform totals are charted, so per-project metrics are omitted
   getPlatformStatsHistory: (input) => ({
     template: `
       query GetPlatformStatsHistory($input: PlatformStatsHistoryInput!) {
@@ -1174,35 +1192,7 @@ const queries = {
           _id
           snapshotDate
           platform {
-            totalProjects
-            totalImages
-            totalImagesReviewed
-            totalImagesNotReviewed
-            totalUsers
-            totalCameras
-            totalWirelessCameras
-          }
-          projects {
-            projectId
-            projectName
-            type
-            stage
-            organization
-            description
-            location {
-              geometry {
-                type
-                coordinates
-              }
-              name
-            }
-            imageCount
-            imagesReviewed
-            imagesNotReviewed
-            cameraCount
-            wirelessCameraCount
-            userCount
-            imagesAddedSinceLastSnapshot
+            ${platformMetricsFields}
           }
         }
       }
